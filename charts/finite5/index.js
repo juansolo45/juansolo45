@@ -216,6 +216,30 @@ globalThis.CATEGORY_INDEX = {
     "V1_Cb3p5",
     "V0_Cb3p5"
    ]
+  },
+  {
+   "name": "T1skp5__V0_T1skp5__T1skp5",
+   "terms": [
+    "T1skp5",
+    "V0_T1skp5",
+    "T1skp5"
+   ]
+  },
+  {
+   "name": "V0_T1skp5__V1_T1skp5__V0_T1skp5",
+   "terms": [
+    "V0_T1skp5",
+    "V1_T1skp5",
+    "V0_T1skp5"
+   ]
+  },
+  {
+   "name": "V1_T1skp5__V2_T1skp5__V1_T1skp5",
+   "terms": [
+    "V1_T1skp5",
+    "V2_T1skp5",
+    "V1_T1skp5"
+   ]
   }
  ],
  "dir": "finite5",
@@ -424,6 +448,41 @@ globalThis.CATEGORY_INDEX = {
    "from": "V1_Cb3p5",
    "name": "V1_Cb3p5__V0_Cb3p5",
    "to": "V0_Cb3p5"
+  },
+  {
+   "from": "V2p5",
+   "name": "V2p5__V2_T1skp5",
+   "to": "V2_T1skp5"
+  },
+  {
+   "from": "T1skp5",
+   "name": "T1skp5__V0_T1skp5",
+   "to": "V0_T1skp5"
+  },
+  {
+   "from": "V0_T1skp5",
+   "name": "V0_T1skp5__T1skp5",
+   "to": "T1skp5"
+  },
+  {
+   "from": "V0_T1skp5",
+   "name": "V0_T1skp5__V1_T1skp5",
+   "to": "V1_T1skp5"
+  },
+  {
+   "from": "V1_T1skp5",
+   "name": "V1_T1skp5__V0_T1skp5",
+   "to": "V0_T1skp5"
+  },
+  {
+   "from": "V1_T1skp5",
+   "name": "V1_T1skp5__V2_T1skp5",
+   "to": "V2_T1skp5"
+  },
+  {
+   "from": "V2_T1skp5",
+   "name": "V2_T1skp5__V1_T1skp5",
+   "to": "V1_T1skp5"
   }
  ],
  "spectra": [
@@ -842,7 +901,71 @@ globalThis.CATEGORY_INDEX = {
    "stem_max": 1293,
    "stem_min": 0,
    "type": "module"
+  },
+  {
+   "chunked": false,
+   "chunks": [
+    {
+     "n": 14187,
+     "stem_max": 1197,
+     "stem_min": 0
+    }
+   ],
+   "n_classes": 14187,
+   "name": "T1skp5",
+   "over": "S0p5",
+   "stem_max": 1197,
+   "stem_min": 0,
+   "type": "module"
+  },
+  {
+   "chunked": false,
+   "chunks": [
+    {
+     "n": 2504,
+     "stem_max": 1794,
+     "stem_min": 0
+    }
+   ],
+   "n_classes": 2504,
+   "name": "V1_T1skp5",
+   "over": "V1rp5",
+   "stem_max": 1794,
+   "stem_min": 0,
+   "type": "module"
+  },
+  {
+   "chunked": false,
+   "chunks": [
+    {
+     "n": 724,
+     "stem_max": 1844,
+     "stem_min": 0
+    }
+   ],
+   "n_classes": 724,
+   "name": "V2_T1skp5",
+   "over": "V1rp5",
+   "stem_max": 1844,
+   "stem_min": 0,
+   "type": "module"
+  },
+  {
+   "chunked": false,
+   "chunks": [
+    {
+     "n": 2190,
+     "stem_max": 1197,
+     "stem_min": 0
+    }
+   ],
+   "n_classes": 2190,
+   "name": "V0_T1skp5",
+   "over": "V0rp5",
+   "stem_max": 1197,
+   "stem_min": 0,
+   "type": "module"
   }
  ],
- "time": "2026-10-12 22:00:54"
+ "time": "2026-11-12 15:30:25"
 };
