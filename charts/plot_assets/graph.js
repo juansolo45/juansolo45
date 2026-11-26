@@ -57,8 +57,10 @@ function graphTokenize(src) {
     return toks;
 }
 
-/* Recursive descent to a closure (env) => number, env = {n, p}. */
-function graphParse(src) {
+/* Recursive descent to a closure (env) => number, env = {n, p}. `extraVars` (optional): further variable names,
+ * read from env (plot3d.js passes ["f"], the Adams-Novikov filtration, for surfaces s = F(n, f)). */
+function graphParse(src, extraVars) {
+    const extra = new Set(extraVars || []);
     const toks = graphTokenize(src);
     let i = 0;
     const peek = () => toks[i];
@@ -153,6 +155,8 @@ function graphParse(src) {
                     throw new Error(`unknown function "${name}"`);
                 return (e) => fn(...args.map((a) => a(e)));
             }
+            if (extra.has(name))
+                return (e) => e[name];
             switch (name) {
                 case "n": case "x": return (e) => e.n;
                 case "p": return (e) => e.p;
@@ -160,7 +164,7 @@ function graphParse(src) {
                 case "pi": return () => Math.PI;
                 case "e": return () => Math.E;
             }
-            throw new Error(`unknown name "${name}" (the variable is n)`);
+            throw new Error(extra.size ? `unknown name "${name}" (the variables are n, ${[...extra].join(", ")})` : `unknown name "${name}" (the variable is n)`);
         }
         throw new Error(`unexpected "${t.v}"`);
     }
@@ -205,9 +209,11 @@ function graphPath(fn) {
     const env = { n: 0, p };
     const parts = [];
     let pen = false;
+    /* charts with negative stems store stem + "stem_offset" (sanss/scripts/w0_chart.py): n is the true stem */
+    const off = (typeof DATA_JSON !== "undefined" && DATA_JSON["stem_offset"]) || 0;
     for (let k = 0; ; ++k) {
         const x = Math.min(k * step, xMax);
-        env.n = x;
+        env.n = x - off;
         const y = fn(env);
         if (Number.isFinite(y) && y >= yMin && y <= yMax) {
             parts.push(`${pen ? "L" : "M"}${+x.toFixed(3)} ${+y.toFixed(4)}`);

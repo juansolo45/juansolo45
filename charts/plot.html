@@ -69,6 +69,8 @@
         <!-- Curves s = f(n) from the Graph panel (graph.js). No class "p": updateVisibility hides
              every ".p" it does not know. Below the bullets, so classes stay clickable. -->
         <g id="g_graphs" fill="none" pointer-events="none"></g>
+        <!-- The rings around the classes the "periodic" toggle flags, and the lines of its methods (main.js, PERIODIC). No class "p". -->
+        <g id="g_periodic" fill="none" pointer-events="none"></g>
 
         <g id="g_prod" fill="green"></g>
         <g id="g_map" fill="Fuchsia"></g>
@@ -119,6 +121,7 @@
     <p id="p_deg">Degree:</p>
     <p id="p_order"></p>
     <p id="p_nw"></p>
+    <p id="p_per"></p>
     <p id="p_base">Basis:</p>
     <p id="p_diff"></p>
     <p id="p_known"></p>
@@ -218,6 +221,9 @@
     <button id="button_exts" onclick="on_toggle_exts()" title="Hidden extensions on the E-infinity page">Extensions</button>
     <button id="button_products" onclick="on_toggle_products()" title="Compute products and check relations on the E_r page">Products</button>
     <button id="button_graph" onclick="on_toggle_graph()" title="Plot curves s = f(n) over the chart">Graph</button>
+    <button id="button_periodic" onclick="on_toggle_periodic()" style="display:none"></button>
+    <!-- one checkbox per method of the "periodic" toggle, while it is on (main.js, PERIODIC) -->
+    <span id="span_periodic" style="display:none"></span>
     <button id="button_hl_clear" onclick="on_highlights_clear()" title="Remove every shift-click highlight" style="display:none">Clear ◯</button>
     <button id="button_theme" onclick="on_toggle_theme()" title="Dark mode (d)">🌙</button>
     <button id="button_cm" onclick="on_contextmenu(event)">︙</button>
@@ -316,12 +322,12 @@
       <span></span>
     </a>
   </div>
-  <script src="plot_assets/main.js"></script>
-  <script src="plot_assets/alg.js"></script>
-  <script src="plot_assets/massey.js"></script>
-  <script src="plot_assets/products.js"></script>
-  <script src="plot_assets/extensions.js"></script>
-  <script src="plot_assets/graph.js"></script>
+  <script src="plot_assets/main.js?v=20261107"></script>
+  <script src="plot_assets/alg.js?v=20261107"></script>
+  <script src="plot_assets/massey.js?v=20261107"></script>
+  <script src="plot_assets/products.js?v=20261107"></script>
+  <script src="plot_assets/extensions.js?v=20261107"></script>
+  <script src="plot_assets/graph.js?v=20261107"></script>
 </body>
 
 </html>

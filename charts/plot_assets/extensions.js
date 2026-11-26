@@ -40,7 +40,7 @@ function initExtensions(data_json) {
     exts.forEach((e, j) => {
         const color = EXT_COLORS[j % EXT_COLORS.length];
         const undet = e.n_undetermined ? `<span class="ext_undet" title="classes whose ${escapeHtml(e.label)}-multiplication the cofiber sequence has not determined yet">${e.n_undetermined} undet.</span>` : "";
-        html += `<label class="factor_row" title="${escapeHtml(e.map)} (cofiber sequence ${escapeHtml(e.cofseq || "")})">`
+        html += `<label class="factor_row" title="${escapeHtml(e.map)} (${escapeHtml(e.cofseq ? `cofiber sequence ${e.cofseq}` : e.source || "")})">`
             + `<input type="checkbox" data-e="${j}" onchange="on_ext_toggle(event)">`
             + `<span class="ext_swatch" style="border-color:${color}"></span>`
             + `<span class="factor_name">${latexToHtmlName(e.label)}</span>`

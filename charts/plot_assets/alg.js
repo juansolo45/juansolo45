@@ -230,6 +230,9 @@
             this.names = names || null;
             this.oddStem = this.genDegs.map((d) => d[0] & 1);
             this.relations = alg.relations.map((r) => ({ terms: r.map((t) => t[1]), cs: r.map((t) => modNorm(t[0], this.p)) }));
+            /* inverse pairs [u, v] with u v = 1 (a Laurent chart E_2(X)[u^{±1}], ss's Groebner::inverses_): the
+             * normal form cancels u^a v^b to u^{a-b} after the ordinary reduction, as `ss` does */
+            this.inverses = alg.inverses || [];
             /* divisor lookup: relations by the first (smallest) generator of their lead */
             this.leadIndex = new Map();
             this.relations.forEach((rel, k) => {
@@ -322,7 +325,51 @@
                 const mult = (this.p - (c * modInv(tmp.cs[0], this.p)) % this.p) % this.p;
                 cur = addPoly(cur, tmp, mult, monCmp, this.p);
             }
-            return cur;
+            return this.cancelInverses(cur);
+        }
+        /* u^a v^b -> u^{a-b} in every term for the inverse pairs (Groebner::CancelInverses); the terms are then
+         * re-sorted and merged, since two of them can coincide. The identity when there are no pairs. */
+        cancelInverses(P) {
+            if (!this.inverses.length)
+                return P;
+            let changed = false;
+            const terms = P.terms.map((m) => {
+                const out = this.cancelInversesMon(m);
+                changed ||= out !== m;
+                return out;
+            });
+            if (!changed)
+                return P;
+            return sortCombine(terms, P.cs.slice(), monCmp, this.p);
+        }
+        /* u^a v^b -> u^{a-b} in one monomial (CancelInversePair in src/groebner.cpp); returns `m` itself when
+         * nothing cancels. Module.normalForm uses it too, as GroebnerMod::ReduceP calls CancelInverses(Mod&). */
+        cancelInversesMon(m) {
+            let out = m;
+            for (const [u, v] of this.inverses) {
+                let eu = 0, ev = 0;
+                for (let i = 0; i < out.length; i += 2) {
+                    if (out[i] === u) eu = out[i + 1];
+                    else if (out[i] === v) ev = out[i + 1];
+                }
+                if (!eu || !ev)
+                    continue;
+                const next = [];
+                let placed = false;
+                for (let i = 0; i < out.length; i += 2) {
+                    if (out[i] === u || out[i] === v) {
+                        if (!placed) {
+                            placed = true;
+                            if (eu > ev) next.push(u, eu - ev);
+                            else if (ev > eu) next.push(v, ev - eu);
+                        }
+                    }
+                    else
+                        next.push(out[i], out[i + 1]);
+                }
+                out = next;
+            }
+            return out;
         }
         /* normal form of a single monomial, cached */
         normalFormMon(m) {
@@ -446,7 +493,18 @@
                 const mult = (this.p - (c * modInv(tmp.cs[0], this.p)) % this.p) % this.p;
                 cur = addPoly(cur, tmp, mult, mmodCmp, this.p);
             }
-            return cur;
+            /* the ring's inverse pairs (a module over a Laurent chart), as GroebnerMod::ReduceP: u^a v^b -> u^{a-b} */
+            if (!this.ring.inverses.length)
+                return cur;
+            let changed = false;
+            const terms = cur.terms.map((t) => {
+                const m = this.ring.cancelInversesMon(t.m);
+                if (m === t.m)
+                    return t;
+                changed = true;
+                return { m, v: t.v };
+            });
+            return changed ? sortCombine(terms, cur.cs.slice(), mmodCmp, this.p) : cur;
         }
         normalFormMon(t) {
             const key = mmodKey(t);
@@ -592,6 +650,12 @@
             this.rowCache = new Map();
             this.basisCache = new Map();
         }
+        /** A bidegree outside the chart's plot window ("frame", from ss.json "plot_window") that the chart did not
+         * export: the classes there exist but are not in this file. */
+        outsideFrame(stem, s) {
+            const f = this.data.frame;
+            return Array.isArray(f) && !this.degIndex.has(`${stem},${s}`) && (stem < f[0] || stem > f[1] || s < f[2] || s > f[3]);
+        }
         hasDeg(stem, s) {
             return this.degIndex.has(`${stem},${s}`);
         }
@@ -659,6 +723,8 @@
             if (isZero(P))
                 return { inds: [], cs: [] };
             const basis = this.basisAt(deg[0], deg[1]);
+            if (!basis && this.outsideFrame(deg[0], deg[1]))
+                throw new NotExported(deg[0], deg[1], this.data.frame);
             if (!basis)
                 throw new NoBasis(deg, P.terms[0]);
             const inds = [], cs = [];
@@ -684,6 +750,13 @@
     class NotLoaded extends Error {
         constructor(stem, s) {
             super(`the classes at (${stem}, ${s}) are not loaded`);
+            this.stem = stem;
+            this.s = s;
+        }
+    }
+    class NotExported extends Error {
+        constructor(stem, s, frame) {
+            super(`(${stem}, ${s}) lies outside the plot window (stems ${frame[0]}..${frame[1]}, filtrations ${frame[2]}..${frame[3]}), and this chart does not export it`);
             this.stem = stem;
             this.s = s;
         }
@@ -791,7 +864,7 @@
         tokenize(src) {
             const tokens = [];
             let i = 0;
-            const reGen = /^([xv])_\{(-?\d+),(\d+)(?:,(\d+))?\}/;
+            const reGen = /^([xv])_\{(-?\d+),(-?\d+)(?:,(\d+))?\}/; /* negative s: a Laurent chart */
             const reNum = /^\d+/;
             while (i < src.length) {
                 const rest = src.slice(i);
@@ -805,12 +878,12 @@
                     i += m[0].length;
                     continue;
                 }
-                if ((m = /^\((-?\d+)\s*,\s*(\d+)(?:\s*,\s*(\d+))?\)/.exec(rest))) {
+                if ((m = /^\((-?\d+)\s*,\s*(-?\d+)(?:\s*,\s*(\d+))?\)/.exec(rest))) {
                     tokens.push({ t: "basis", stem: +m[1], s: +m[2], i: m[3] === undefined ? 0 : +m[3], text: m[0] });
                     i += m[0].length;
                     continue;
                 }
-                if ((m = /^\[(-?\d+)\s*,\s*(\d+)(?:\s*,\s*(\d+))?\]/.exec(rest))) {
+                if ((m = /^\[(-?\d+)\s*,\s*(-?\d+)(?:\s*,\s*(\d+))?\]/.exec(rest))) {
                     tokens.push({ t: "row", stem: +m[1], s: +m[2], k: m[3] === undefined ? 0 : +m[3], text: m[0] });
                     i += m[0].length;
                     continue;
@@ -1052,10 +1125,20 @@
     /* ------------------------------------------------------------------ LaTeX for display */
     /* Factors are joined by spaces: TeX ignores them, and they keep a name that ends in a macro
      * (\\beta) from fusing with what follows into an undefined one (\\betax). */
+    /* `base^{k}` to the power e is `base^{k e}` (u^{-1} squared is u^{-2}; ss's alg2::FoldTexPower) */
+    function foldTexPower(name, e) {
+        const m = e >= 2 ? /^(.+)\^\{(-?\d+)\}$/.exec(name) : null;
+        return m ? `${m[1]}^{${Number(m[2]) * e}}` : null;
+    }
     function latexMon(m, genNames, vNames, v) {
         const parts = [];
         for (let i = 0; i < m.length; i += 2) {
             const name = genNames && genNames[m[i]] !== undefined ? genNames[m[i]] : `x_{${m[i]}}`;
+            const folded = foldTexPower(name, m[i + 1]);
+            if (folded !== null) {
+                parts.push(folded);
+                continue;
+            }
             parts.push(name + (m[i + 1] === 1 ? "" : m[i + 1] >= 10 ? `^{${m[i + 1]}}` : `^${m[i + 1]}`));
         }
         if (v !== undefined && v !== null)
@@ -1081,7 +1164,7 @@
         sortCombine, addPoly, scalePoly, isZero,
         Ring, Module,
         vecAt, vecAdd, vecScale, vecEqual, vecFromChart, getInvImage,
-        Chart, NotLoaded, NoBasis,
+        Chart, NotLoaded, NoBasis, NotExported,
         classAtPage, pageCoords,
         Evaluator,
         latexMon, latexPoly,

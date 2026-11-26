@@ -10,6 +10,9 @@ var STATE = "start";
  ***********************************************************************/
 const URL_PARAMS = new URLSearchParams(window.location.search);
 const DATA_NAME = URL_PARAMS.get("data") || "S0";
+/* the slice of a v_h-periodic synthetic chart (sanss/scripts/w0_chart.py twin=1): a chart tagged "slice" is the w = 0 (u-chart) or the
+ * W = 0 slice; the w = k / W = k slice is the same chart with every stem raised by d k and every class multiplied by v~_h^k */
+let SLICE_K = Number.isFinite(Number(URL_PARAMS.get("k"))) ? Number(URL_PARAMS.get("k")) : 0;
 const COUNT_MAPS = DATA_NAME.split("__").length - 1;
 const MODE = ["ss", "map", "cofseq"][COUNT_MAPS];
 var DATA_JSON = {};
@@ -208,7 +211,7 @@ const p_latex = document.getElementById("p_latex");
 const p_diff = document.getElementById("p_diff");
 const p_order = document.getElementById("p_order");
 const p_known = document.getElementById("p_known");
-const p_nw = document.getElementById("p_nw");   /* Novikov weight, from the "nw" field written by scripts/algnov_xfer/annotate_novikov_weight.py */
+const p_nw = document.getElementById("p_nw");   /* Novikov weight: the "nw" field `ss plot_ss` writes (ss/plot.cpp, NovikovWeights) */
 const g_prod = document.getElementById("g_prod");
 const g_highlights = document.getElementById("g_highlights");
 const g_towers = document.getElementById("g_towers");
@@ -371,8 +374,64 @@ function getAxisNumber(x) {
         return Math.floor(x / 3) + CONFIG.x_min_cofseq[x % 3];
     }
     else {
-        return x;
+        /* "stem_offset" (sanss/scripts/w0_chart.py): a chart with negative stems stores stem + offset, so that every
+         * bullet sits at world x >= 0; only the printed stems subtract it */
+        return x - (DATA_JSON["stem_offset"] || 0) + (DATA_JSON["slice"] ? DATA_JSON["slice"].d * SLICE_K : 0);
     }
+}
+
+/* The filtration at world y: "s_offset" (ss plot_ss, a Laurent chart E_2(X)[u^{±1}] with classes at negative
+ * filtrations) is the twin of "stem_offset" for the vertical axis. Absent elsewhere. */
+function getAxisNumberY(y) {
+    return y - ((MODE === "ss" && DATA_JSON["s_offset"]) || 0);
+}
+
+/* the LaTeX of a class in the selected slice: v~_h^k times its name in the slice the file stores (k = 0: unchanged) */
+function sliceLatex(str) {
+    const sl = DATA_JSON["slice"];
+    if (!sl || SLICE_K === 0 || MODE !== "ss")
+        return str;
+    return `${sl.v}^{${SLICE_K}}\\,(${str})`;
+}
+
+/* the slice control: "w = k" / "W = k" with a toggle to the twin chart and a field for k */
+function buildSliceControl() {
+    const sl = DATA_JSON["slice"];
+    if (!sl || MODE !== "ss" || document.getElementById("div_slice"))
+        return;
+    const bar = document.getElementById("div_menubar");
+    const other = sl.kind === "w" ? "W" : "w";
+    bar.insertAdjacentHTML("afterbegin",
+        `<span id="div_slice" title="Which slice of the v-periodic chart: w = algebraic Novikov weight, W = w + s (Adams filtration). ` +
+        `k raises every stem by ${sl.d}k and multiplies every class by the k-th power of v.">` +
+        `<button id="button_slice_kind" title="Switch to the ${other} = k slice (loads the twin chart at the same place)">${sl.kind} = </button>` +
+        `<input id="input_slice_k" type="number" step="1" value="${SLICE_K}" style="width:4em"></span>`);
+    const setUrl = (params) => {
+        const u = new URL(window.location.href);
+        for (const [k, v] of Object.entries(params))
+            u.searchParams.set(k, v);
+        return u;
+    };
+    document.getElementById("input_slice_k").addEventListener("change", (e) => {
+        const k = Math.round(Number(e.target.value));
+        if (!Number.isFinite(k))
+            return;
+        SLICE_K = k;
+        history.replaceState(null, "", setUrl({ k: k }).toString());
+        updateAxisLabels();
+    });
+    document.getElementById("button_slice_kind").addEventListener("click", () => {
+        /* the centre of the view, as (stem in the stored slice, s), to the twin's world x: a class at stem n, filtration f of the
+         * w = 0 chart sits at stem n - d f of the W = 0 chart, and the k-shift is the same in both */
+        const c = camera.svg2world(new Vector(CONFIG.margin + (window.innerWidth - CONFIG.margin) / 2, CONFIG.margin + (window.innerHeight - CONFIG.margin) / 2));
+        const f = Math.max(0, Math.round(c.y));
+        const stem = c.x - (sl.offset || 0);
+        const stemTwin = sl.kind === "w" ? stem - sl.d * f : stem + sl.d * f;
+        const u = setUrl({ data: sl.twin, k: SLICE_K, x: (stemTwin + (sl.twin_offset || 0)).toFixed(2), y: c.y.toFixed(2) });
+        u.searchParams.delete("stem_min");
+        u.searchParams.delete("stem_max");
+        window.location.href = u.toString();
+    });
 }
 
 function updateAxisLabels() {
@@ -396,9 +455,16 @@ function updateAxisLabels() {
     g_yaxis.innerHTML = "";
     for (let i = i_min; i <= i_max; i += stepLabel) {
         let yText = camera.world2svg(new Vector(0, i)).y;
-        let label = `<text x="26" y="${-yText}" dy="0.25em">${i}</text>\n`;
+        let label = `<text x="26" y="${-yText}" dy="0.25em">${getAxisNumberY(i)}</text>\n`;
         g_yaxis.insertAdjacentHTML("beforeend", label);
     }
+}
+
+/* A generator named `base^{k}` raised to the power e is `base^{k e}`: u^{-1} squared is u^{-2}, not the double
+ * superscript u^{-1}^2 that TeX rejects (ss's alg2::FoldTexPower). null for every other name. */
+function foldTexPower(name, e) {
+    const m = e >= 2 ? /^(.+)\^\{(-?\d+)\}$/.exec(name) : null;
+    return m ? `${m[1]}^{${Number(m[2]) * e}}` : null;
 }
 
 function latexMon(mon, data_json) {
@@ -413,7 +479,11 @@ function latexMon(mon, data_json) {
              * a macro (\\beta) from running into the next factor (\\betax) */
             if (i > 0)
                 result += " ";
-            if (mon[i + 1] == 1) {
+            const folded = foldTexPower(gen_names[mon[i]], mon[i + 1]);
+            if (folded !== null) {
+                result += folded;
+            }
+            else if (mon[i + 1] == 1) {
                 result += `${gen_names[mon[i]]}`;
             }
             else if (mon[i + 1] < 10) {
@@ -692,7 +762,7 @@ function show_proof(iDiff, posX, posY) {
     const b2 = DATA_JSON["bullets"][diff["j"][0]];
     div_proof_title.innerHTML = `d<sub>${diff["r"]}</sub> : (${Math.round(b1.x)}, ${Math.round(b1.y)}) &rarr; (${Math.round(b2.x)}, ${Math.round(b2.y)})`;
 
-    /* A chart post-processed by slim_charts.js keeps its proofs in a sidecar ("proofs"), each diff
+    /* `ss plot_ss` keeps the proofs in a sidecar ("proofs", ss/plot.cpp WriteProofsSidecar), each diff
      * pointing into it by "pfi": fetch it on the first click, then attach every "pf". */
     if (diff["pf"] === undefined && diff["pfi"] !== undefined && DATA_JSON["proofs"]) {
         const variable = `PROOFS_JSON_${DATA_NAME}`;
@@ -828,7 +898,18 @@ function registerFactorChart(data_json, label) {
         n_lines: data_json["n_lines_factors"] ?? degs.length,
         on: new Set(),
         drawn: new Set(),
+        /* the same multiplier listed twice -- a category whose plot_factors[1] repeats plot_factors[0] (the click-only
+         * list is meant to hold only the extras): the later copy gets no row of its own and is never switched on */
+        dup: new Set(),
     };
+    {
+        const seen = new Set();
+        degs.forEach((d, j) => {
+            const key = `${d[0]},${d[1]},${chart.names[j] ?? ""}`;
+            if (seen.has(key)) chart.dup.add(j);
+            else seen.add(key);
+        });
+    }
     FACTORS.active = true;
     FACTORS.charts.push(chart);
     FACTORS.byKey[chart.key] = chart;
@@ -848,10 +929,10 @@ function defaultFactors(chart) {
     const stems1 = chart.degs.filter((d) => d[1] === 1 && d[0] > 0).map((d) => d[0]);
     const stem_alpha1 = stems1.length ? Math.min(...stems1) : null;
     if (stem_alpha1 === null || stem_alpha1 < 3)
-        return [...Array(chart.n_lines).keys()];
+        return [...Array(chart.n_lines).keys()].filter((j) => !(chart.dup && chart.dup.has(j)));
     const out = [];
     chart.degs.forEach((d, j) => {
-        if (d[1] === 1 && (d[0] === 0 || d[0] === stem_alpha1))
+        if (d[1] === 1 && (d[0] === 0 || d[0] === stem_alpha1) && !(chart.dup && chart.dup.has(j)))
             out.push(j);
     });
     return out;
@@ -919,6 +1000,8 @@ function on_factor_toggle(event) {
 function on_factors_all(on) {
     for (const chart of FACTORS.charts) {
         for (let j = 0; j < chart.degs.length; ++j) {
+            if (chart.dup.has(j))
+                continue;
             if (on)
                 drawFactorLines(chart, j);
             on ? chart.on.add(j) : chart.on.delete(j);
@@ -943,7 +1026,7 @@ function syncFactorChecks() {
     let n_on = 0, n_total = 0;
     for (const chart of FACTORS.charts) {
         n_on += chart.on.size;
-        n_total += chart.degs.length;
+        n_total += chart.degs.length - chart.dup.size;
     }
     div_factors_title.textContent = `Structure lines ${n_on}/${n_total}`;
 }
@@ -963,6 +1046,8 @@ function buildFactorPanel() {
         if (FACTORS.charts.length > 1)
             html += `<div class="factor_group">${escapeHtml(chart.label)}</div>`;
         for (let j = 0; j < chart.degs.length; ++j) {
+            if (chart.dup.has(j))
+                continue;
             const name = latexToHtmlName(chart.names[j] !== undefined ? chart.names[j] : `x_{${chart.degs[j][0]},${chart.degs[j][1]}}`);
             html += `<div class="factor_row"><label><input type="checkbox" data-cw="${chart.key}" data-j="${j}" onchange="on_factor_toggle(event)">` +
                     `<span class="factor_name">${name}</span>` +
@@ -1155,6 +1240,15 @@ function towerClick(bullet) {
 }
 
 function addRects() {
+    if (MODE === "ss" && Array.isArray(DATA_JSON["frame"])) {
+        /* The plot window ("plot_window" in ss.json; ss plot_ss writes it as "frame" = [stem_min, stem_max, s_min, s_max]):
+         * everything inside it is shown; outside it only the bidegrees joined to it by a differential are, so the
+         * chart there is incomplete. Drawn in world coordinates, which carry the chart's stem/s offsets. */
+        const [n0, n1, s0, s1] = DATA_JSON["frame"];
+        const ox = DATA_JSON["stem_offset"] || 0, oy = DATA_JSON["s_offset"] || 0;
+        g_plot.insertAdjacentHTML("afterbegin",
+            `<rect class="plot_frame" x="${n0 + ox - 0.5}" y="${s0 + oy - 0.5}" width="${n1 - n0 + 1}" height="${s1 - s0 + 1}" fill="none" stroke="#d14b1f" stroke-width="2" stroke-dasharray="8 5" vector-effect="non-scaling-stroke" pointer-events="none"><title>Plot window: stems ${n0}..${n1}, filtrations ${s0}..${s1}. Outside it only the classes joined to it by a differential are shown.</title></rect>`);
+    }
     if (MODE === "ss") { // products
         let i = 0;
         for (const deg of DATA_JSON['degs_factors']) {
@@ -1162,7 +1256,27 @@ function addRects() {
             g_plot.insertAdjacentHTML("afterbegin", rect_product);
         }
     }
-    if (MODE === "cofseq") { // color separators
+    if (MODE === "cofseq" && DATA_JSON["weight_layout"]) {
+        /* The weight (Adams filtration) chart of sanss/scripts/weight_triple.py: sub-columns 0, 1, 2 of every block
+         * are W = 1, 0, -1. One pattern of period 3 tints them (a rect per sub-column would be ~36k elements), and
+         * the legend names the colours. */
+        const wl = DATA_JSON["weight_layout"];
+        const cols = wl.colors || ["#e06666", "#6d9eeb", "#6aa84f"];
+        const labels = wl.labels || ["W = 1", "W = 0", "W = &minus;1"];
+        const h = CONFIG.y_max_grid + 1;
+        const pat = cols.map((c, i) => `<rect x="${i}" y="0" width="1" height="${h}" fill="${c}"/>`).join("");
+        g_plot.insertAdjacentHTML("afterbegin",
+            `<defs><pattern id="pat_wcols" patternUnits="userSpaceOnUse" x="-0.5" y="-0.5" width="3" height="${h}">${pat}</pattern></defs>` +
+            `<rect class="wcolbg" x="-0.5" y="-0.5" width="${CONFIG.x_max + 1}" height="${h}" fill="url(#pat_wcols)" opacity="0.18"/>`);
+        const sw = (c) => `<i class="syn_swatch" style="background:${c};border-radius:2px"></i>`;
+        let html = `<b>weight (Adams filtration)</b>`;
+        for (let i = 0; i < 3; ++i)
+            html += `<span>${sw(cols[i])}${labels[i]}</span>`;
+        html += `<span class="syn_note">d<sub>r</sub>: one sub-column left, r up (W &rarr; W+1). Names carry the &#7869;<sub>${wl.h || 2}</sub>-powers of their column.</span>`;
+        document.body.insertAdjacentHTML("beforeend", `<div id="div_synlegend">${html}</div>`);
+        document.getElementById("title").innerHTML = `${wl.source || DATA_NAME}: weight chart`;
+    }
+    else if (MODE === "cofseq") { // color separators
         const rects = [];
         /* Class "csbg" so the dark theme can invert these: they are a light-grey wash over the
          * paper, and left alone they would read as near-white blocks on a black chart. */
@@ -1236,6 +1350,148 @@ function updateHighlightsButton() {
     const btn = document.getElementById("button_hl_clear");
     if (btn)
         btn.style.display = g_highlights.children.length ? "" : "none";
+}
+
+/* The "periodic" toggle. `ss plot_ss` (ss/plot.cpp, plotPeriodic; ss.json "plot_periodic" on the spectrum's entry)
+ * writes on the chart
+ *     "periodic": {"name": "v_2", "stem": 48, "n": ..., "methods": [{"method", "label", "line": [den, c], "n", ...}, ...]}
+ * and "per" on every class some method proves periodic (every power of "name" times it is nonzero on E_2): bit k
+ * of "per" is method k. The methods:
+ *     "vanishing": "map", "via", "cofiber", "t_max". The class lies above den * s = n + c and its image under "map"
+ *                  (into "via") is nonzero on E_2; above that line "name" is injective on E_2 of "via" (a vanishing
+ *                  line of "cofiber").
+ *     "weight":    "region": [A, B, C], "line_w": B, "w_max". The class has a component of Novikov weight w (its
+ *                  "nw"; "per_w" when only a lower bound is known) with n < A s + B w + C, where "name" is
+ *                  injective (Notes/locASS, Lemma P). "line" is the weight-0 line.
+ * The button shows only for a chart that carries the data (MODE "ss"). It circles the bullets flagged by a ticked
+ * method (a ring around the bullet, which keeps its own colour and filling) and draws the ticked methods' lines;
+ * with several methods, one checkbox each appears next to the button while it is on. Nothing is computed here. A chart written before 2026-11-25 has the one vanishing method's keys
+ * directly on "periodic" and "per": 1. */
+const PERIODIC = { info: null, on: false, checked: [] };
+
+function periodicName(tex) { /* "v_2" -> "v₂" for the button's plain text */
+    const sub = "₀₁₂₃₄₅₆₇₈₉";
+    return String(tex).replace(/_\{?(\d+)\}?/g, (m, d) => [...d].map((c) => sub[+c]).join(""));
+}
+
+function periodicMethods(info) {
+    return info["methods"] || [{ ...info, "method": "vanishing", "label": info["via"] }];
+}
+
+/* what method `m` proves, as plain text (a tooltip) */
+function periodicMethodTitle(info, m) {
+    const v = periodicName(info["name"]);
+    if (m["method"] === "weight") {
+        const [A, B, C] = m["region"];
+        return `${m["n"]} classes with n < ${A}s + ${B}w + ${C}, w the Novikov weight: ${v} is injective on E_2 there.`
+            + ` The lines drawn are w = 0 (dashed) and w = 1, 2, ... (dotted, from s = w on); a class of weight at least w above the line of w is flagged`;
+    }
+    const [den, c] = m["line"];
+    return `${m["n"]} classes above s = (n + ${c})/${den} with nonzero image in ${m["via"]} on E_2 (known through t = ${m["t_max"]}),`
+        + ` where ${v} is injective on E_2 of ${m["via"]}`;
+}
+
+function initPeriodic(data_json) {
+    const info = data_json["periodic"], btn = document.getElementById("button_periodic"), span = document.getElementById("span_periodic");
+    if (!info || !btn)
+        return;
+    PERIODIC.info = info;
+    const methods = periodicMethods(info), v = periodicName(info["name"]);
+    PERIODIC.checked = methods.map(() => true);
+    btn.textContent = `${v}-periodic`;
+    btn.title = `Highlight the classes proved ${v}-periodic on E_2: every power of ${v} times such a class is nonzero on E_2`
+        + (methods.length > 1 ? `. ${info["n"]} classes by one of ${methods.length} methods; tick the ones to use` : `. ${periodicMethodTitle(info, methods[0])}`);
+    btn.style.display = "";
+    if (span && methods.length > 1) {
+        span.innerHTML = methods.map((m, k) =>
+            `<label title="${escapeHtml(periodicMethodTitle(info, m)).replace(/"/g, "&quot;")}"><input type="checkbox" checked onchange="on_periodic_method(${k}, this.checked)">${escapeHtml(m["label"])}</label>`).join("");
+    }
+}
+
+/* the lines of method `m`, in chart coordinates (x = stem + "stem_offset"), over the chart's stems */
+function periodicLines(m) {
+    const off = DATA_JSON["stem_offset"] || 0, soff = DATA_JSON["s_offset"] || 0;
+    const n1 = DATA_JSON["t_max"] > 0 ? DATA_JSON["t_max"] : CONFIG.x_max;
+    const [den, c] = m["line"];
+    const seg = (n0, cw, cls) => n0 < n1 ? `<line${cls} x1="${n0 + off}" y1="${(n0 + cw) / den + soff}" x2="${n1 + off}" y2="${(n1 + cw) / den + soff}"></line>` : "";
+    let html = seg(Math.max(-off, -c), c, "");
+    /* "weight": the line of weight w is the line of weight 0 moved "line_w" stems to the right, and a class of
+     * weight w has s >= w */
+    for (let w = 1; m["method"] === "weight" && w <= (m["w_max"] || 0); ++w)
+        html += seg(den * w - c + m["line_w"] * w, c - m["line_w"] * w, ` class="w"`);
+    return html;
+}
+
+/* The rings and the lines in g_periodic, from PERIODIC.on and PERIODIC.checked. A ring goes around every bullet on
+ * the current page that a ticked method flags (class "per<k>", from loadPlot); updateVisibility calls this again
+ * when the page changes. */
+function updatePeriodic() {
+    const info = PERIODIC.info;
+    if (!info)
+        return;
+    const methods = periodicMethods(info), span = document.getElementById("span_periodic");
+    let html = "";
+    const sel = [];
+    methods.forEach((m, k) => {
+        if (PERIODIC.on && PERIODIC.checked[k]) {
+            sel.push(`circle.b.per${k}`);
+            html += periodicLines(m);
+        }
+    });
+    if (sel.length) {
+        for (const ele of svg_ss.querySelectorAll(sel.join(","))) {
+            if (ele.style.visibility === "hidden")
+                continue;
+            const r = parseFloat(ele.getAttribute("r"));
+            html += `<circle cx="${ele.getAttribute("cx")}" cy="${ele.getAttribute("cy")}" r="${r * 1.45}" stroke-width="${r * 0.5}"></circle>`;
+        }
+    }
+    document.getElementById("g_periodic").innerHTML = html;
+    document.getElementById("button_periodic").classList.toggle("on", PERIODIC.on);
+    if (span)
+        span.style.display = PERIODIC.on && methods.length > 1 ? "" : "none";
+}
+
+function on_toggle_periodic() {
+    if (!PERIODIC.info)
+        return;
+    PERIODIC.on = !PERIODIC.on;
+    updatePeriodic();
+}
+
+function on_periodic_method(k, checked) {
+    PERIODIC.checked[k] = checked;
+    updatePeriodic();
+}
+
+/* the info box's lines for the selected class: one per method that flags it, ticked or not */
+function periodicInfo(bullet_json, data_json) {
+    const p_per = document.getElementById("p_per"), info = data_json && data_json["periodic"];
+    if (!p_per)
+        return;
+    if (!info || !bullet_json['per']) {
+        p_per.innerHTML = "";
+        p_per.style.display = "none";
+        return;
+    }
+    const tex = (str) => katex.renderToString(str, { throwOnError: false });
+    const lines = [];
+    periodicMethods(info).forEach((m, k) => {
+        if (!(bullet_json['per'] >> k & 1))
+            return;
+        if (m["method"] === "weight") {
+            const [A, B, C] = m["region"], nw = bullet_json['nw'];
+            const known = nw !== undefined && nw !== null;
+            const w = known ? (Array.isArray(nw) ? Math.max(...nw) : nw) : bullet_json['per_w'];
+            lines.push(`${escapeHtml(m["label"])}: ${tex(`n<${A}s+${B}w+${C}`)} with ${tex(`w${known ? "=" : "\\ge"}${w}`)}`);
+        }
+        else {
+            const [den, c] = m["line"];
+            lines.push(`nonzero in ${escapeHtml(m["via"])}, above ${tex(`s=(n+${c})/${den}`)}`);
+        }
+    });
+    p_per.innerHTML = `${tex(info["name"])}-periodic on ${tex("E_2")}: ` + lines.join("; ");
+    p_per.style.display = "";
 }
 
 function on_highlights_clear() {
@@ -1420,7 +1676,7 @@ function on_pointerup(event) {
 
                 const bullet_json = getJsonForBullet(bullet)["bullets"][bullet.dataset.i];
 
-                p_deg.innerHTML = `Deg: (${getAxisNumber(Math.round(bullet.getAttribute("cx")))},${Math.round(bullet.getAttribute("cy"))})`;
+                p_deg.innerHTML = `Deg: (${getAxisNumber(Math.round(bullet.getAttribute("cx")))},${getAxisNumberY(Math.round(bullet.getAttribute("cy")))})`;
                 const str_order = orderLabel(bullet_json, getJsonForBullet(bullet));
                 p_order.innerHTML = str_order;
                 p_order.style.display = str_order === "" ? "none" : "";
@@ -1436,14 +1692,19 @@ function on_pointerup(event) {
                     p_nw.innerHTML = `Novikov weight: ${Array.isArray(nw) ? nw.join(", ") : nw}`;
                     p_nw.style.display = "";
                 }
+                periodicInfo(bullet_json, getJsonForBullet(bullet));
                 p_base.innerHTML = `Basis: ${bullet_json['b']}`;
                 const str_base = latexBullet(bullet);
-                const tex_base = katex.renderToString(str_base, { throwOnError: false });
+                const tex_base = katex.renderToString(sliceLatex(str_base), { throwOnError: false });
                 p_latex.innerHTML = `LaTeX: ${tex_base}`;
                 showSynthetic(bullet_json, getJsonForBullet(bullet), str_base);
 
                 const level = bullet_json['l'];
-                if (level === 5000) { p_diff.innerHTML = `Permanent`; }
+                if (bullet_json['syn_info'] !== undefined) {
+                    /* synss charts: the summand's pages, its differential with lambda-powers and Adams lengths */
+                    p_diff.innerHTML = String(bullet_json['syn_info']).split("\n").map(renderMixed).join("<br>");
+                }
+                else if (level === 5000) { p_diff.innerHTML = `Permanent`; }
                 else if (level === 10000 - CONFIG.R_PERM) { p_diff.innerHTML = `Permanent`; }
                 else if (level > 10000 - CONFIG.R_PERM) {
                     const r = 10000 - level;
@@ -1632,21 +1893,40 @@ function CountTrailingZeros(n)
     return num;
 }
 
+/* Whether the chart currently shows `ele`: updateVisibility hides an element with style visibility, the factor and
+ * extension pickers hide elements or whole groups with display. The screenshot exports exactly what this accepts,
+ * so it follows the page, the line options and the panels as they are on screen. */
+function isShownOnScreen(ele) {
+    if (getComputedStyle(ele).visibility === "hidden")
+        return false;
+    for (let n = ele; n && n.nodeType === 1; n = n.parentElement)
+        if (n.style && n.style.display === "none")
+            return false;
+    return true;
+}
+
 function take_screenshot() {
     // SCREENSHOT_X_MIN = -0.5;
     // SCREENSHOT_Y_MIN = -0.5;
     // SCREENSHOT_X_MAX = 140.5;
     // SCREENSHOT_Y_MAX = 71.5;
+    /* The picture is in true (stem, s) coordinates: a chart with negative stems or filtrations (a Laurent chart, a
+     * w0 chart) is drawn shifted by "stem_offset"/"s_offset", which the TikZ code must not inherit. The labels are
+     * the on-screen axes' (getAxisNumber, getAxisNumberY). */
+    const ox = MODE === "ss" ? (DATA_JSON["stem_offset"] || 0) : 0, oy = MODE === "ss" ? (DATA_JSON["s_offset"] || 0) : 0;
+    const TX = (x) => Number(x) - ox, TY = (y) => Number(y) - oy;
+    const X0 = RoundToHalf(SCREENSHOT_X_MIN) - ox, X1 = RoundToHalf(SCREENSHOT_X_MAX) - ox, Y0 = RoundToHalf(SCREENSHOT_Y_MIN) - oy, Y1 = RoundToHalf(SCREENSHOT_Y_MAX) - oy;
     let tex_string = "\\newdimen\\widthA\\newcommand{\\resizelabel}[2]{\\settowidth{\\widthA}{#2}\\pgfmathsetmacro{\\ratio}{min((0.8cm)/max(\\widthA, 0.8cm), #1)}\\scalebox{\\ratio}{#2}}\n";
     tex_string += "\\begin{figure}\n\\centering\n\\scalebox{1}{\\begin{tikzpicture}[line width=0.1pt]\n";
-    tex_string += `\\draw (${RoundToHalf(SCREENSHOT_X_MIN)},${RoundToHalf(SCREENSHOT_Y_MIN)}) rectangle (${RoundToHalf(SCREENSHOT_X_MAX)},${RoundToHalf(SCREENSHOT_Y_MAX)});\n`
+    tex_string += `\\draw (${X0},${Y0}) rectangle (${X1},${Y1});\n`
     
-    // y axis labels
-    if (SCREENSHOT_X_MAX - SCREENSHOT_X_MIN > 20) {
+    // faint filtration numbers down every fourth stem column, a reading aid for wide charts; not for a chart with a
+    // plot window (a Laurent chart), whose frame is narrow and where they only clutter the picture
+    if (SCREENSHOT_X_MAX - SCREENSHOT_X_MIN > 20 && !(MODE === "ss" && Array.isArray(DATA_JSON["frame"]))) {
         for (let x = Math.ceil(SCREENSHOT_X_MIN); x < Math.ceil(SCREENSHOT_X_MAX) - 1; x++) {
-            if (x % 4 == 0) {
+            if (((getAxisNumber(x) % 4) + 4) % 4 == 0) {
                 for (let y = Math.ceil(SCREENSHOT_Y_MIN); y < Math.ceil(SCREENSHOT_Y_MAX) - 1; y++) {
-                    tex_string += `\\node[text=black!10] at (${x},${y}) {$${y}$};\n`;
+                    tex_string += `\\node[text=black!10] at (${TX(x)},${TY(y)}) {$${getAxisNumberY(y)}$};\n`;
                 }
             }
         }
@@ -1654,20 +1934,26 @@ function take_screenshot() {
 
     // axis
     for (let x = Math.ceil(SCREENSHOT_X_MIN); x < Math.ceil(SCREENSHOT_X_MAX); x++) {
-        tex_string += `\\node at (${x},${Math.floor(SCREENSHOT_Y_MIN)}) {$${x}$};\n`;
+        tex_string += `\\node at (${TX(x)},${TY(Math.floor(SCREENSHOT_Y_MIN))}) {$${getAxisNumber(x)}$};\n`;
     }
     for (let y = Math.ceil(SCREENSHOT_Y_MIN); y < Math.ceil(SCREENSHOT_Y_MAX); y++) {
-        tex_string += `\\node at (${Math.floor(SCREENSHOT_X_MIN)},${y}) {$${y}$};\n`;
+        tex_string += `\\node at (${TX(Math.floor(SCREENSHOT_X_MIN))},${TY(y)}) {$${getAxisNumberY(y)}$};\n`;
     }
-    tex_string += `\\begin{scope}\n\\clip (${RoundToHalf(SCREENSHOT_X_MIN)},${RoundToHalf(SCREENSHOT_Y_MIN)}) rectangle (${RoundToHalf(SCREENSHOT_X_MAX)},${RoundToHalf(SCREENSHOT_Y_MAX)});\n`
+    tex_string += `\\begin{scope}\n\\clip (${X0},${Y0}) rectangle (${X1},${Y1});\n`
     for (let x = Math.ceil(SCREENSHOT_X_MIN); x < Math.ceil(SCREENSHOT_X_MAX) - 1; x++) {
-        tex_string += `\\draw[black!10] (${x + 0.5},${RoundToHalf(SCREENSHOT_Y_MIN)}) -- (${x + 0.5},${RoundToHalf(SCREENSHOT_Y_MAX)});\n`;
+        tex_string += `\\draw[black!10] (${TX(x + 0.5)},${Y0}) -- (${TX(x + 0.5)},${Y1});\n`;
     }
     for (let y = Math.ceil(SCREENSHOT_Y_MIN); y < Math.ceil(SCREENSHOT_Y_MAX) - 1; y++) {
-        tex_string += `\\draw[black!10] (${RoundToHalf(SCREENSHOT_X_MIN)},${y + 0.5}) -- (${RoundToHalf(SCREENSHOT_X_MAX)},${y + 0.5});\n`;
+        tex_string += `\\draw[black!10] (${X0},${TY(y + 0.5)}) -- (${X1},${TY(y + 0.5)});\n`;
     }
     
     
+    /* the plot window's frame (addRects), dashed as on screen */
+    if (MODE === "ss" && Array.isArray(DATA_JSON["frame"])) {
+        const [n0, n1, s0, s1] = DATA_JSON["frame"];
+        tex_string += `\\draw[dashed, orange!80!red] (${n0 - 0.5},${s0 - 0.5}) rectangle (${n1 + 0.5},${s1 + 0.5});\n`;
+    }
+
     // cache number of text
     let nums_tex = {};
     let nums_bullets = {};
@@ -1679,7 +1965,7 @@ function take_screenshot() {
                 const data_json = getJsonForBullet(ele);
                 const bullet_json = data_json["bullets"][ele.dataset.i];
                 // console.log(bullet_json);////
-                if (bullet_json['p'] >= CONFIG_DYNAMIC.page) {
+                if (isShownOnScreen(ele)) {
                     let ploted = false;
                     if (bullet_json['p'] == CONFIG.R_PERM && bullet_json['d'] !== null) {
                     }
@@ -1703,7 +1989,7 @@ function take_screenshot() {
                 const data_json = getJsonForBullet(ele);
                 const bullet_json = data_json["bullets"][ele.dataset.i];
                 // console.log(bullet_json);////
-                if (bullet_json['p'] >= CONFIG_DYNAMIC.page) {
+                if (isShownOnScreen(ele)) {
                     let ploted = false;
                     if (bullet_json['p'] == CONFIG.R_PERM && bullet_json['d'] !== null) {
                         // if (bullet_json['l'] > 10000 - CONFIG_DYNAMIC.page) {
@@ -1723,7 +2009,8 @@ function take_screenshot() {
                                 bullet_latex = ` node[below] {\\resizelabel{${RoundCoor(2.0 / (2.0 + nums_bullets[key]))}}{$${bullet_latex}$}}`
                             }
                         }
-                        tex_string += `  \\fill (${RoundCoor(ele.getAttribute("cx"))},${RoundCoor(ele.getAttribute("cy"))}) circle (${RoundCoor(ele.getAttribute("r") * 0.8)})${bullet_latex};\n`;
+                        const hollow = ele.getAttribute("fill") === "transparent" || ele.getAttribute("fill") === "none";
+                        tex_string += `  \\${hollow ? "draw" : "fill"} (${RoundCoor(TX(ele.getAttribute("cx")))},${RoundCoor(TY(ele.getAttribute("cy")))}) circle (${RoundCoor(ele.getAttribute("r") * 0.8)})${bullet_latex};\n`;
                     }
                 }
             }
@@ -1734,10 +2021,10 @@ function take_screenshot() {
                     if (classList.contains("sl")) {
                         /* `factorIsOn` here too, so a screenshot exports the lines you can
                          * actually see rather than whatever ss.json originally chose. */
-                        if (ele.dataset.page >= CONFIG_DYNAMIC.page && factorIsOn(ele.dataset.cw, ele.dataset.j)) {
+                        if (isShownOnScreen(ele)) {
                             let x1 = ele.getAttribute("x1"), y1 = ele.getAttribute("y1"), x2 = ele.getAttribute("x2"), y2 = ele.getAttribute("y2");
                             if (in_screenshot(x1, y1) || in_screenshot(x2, y2)) {
-                                tex_string += `  \\draw (${RoundCoor(x1)},${RoundCoor(y1)}) -- (${RoundCoor(x2)},${RoundCoor(y2)});\n`;
+                                tex_string += `  \\draw (${RoundCoor(TX(x1))},${RoundCoor(TY(y1))}) -- (${RoundCoor(TX(x2))},${RoundCoor(TY(y2))});\n`;
                             }
                         }
                     }
@@ -1747,10 +2034,10 @@ function take_screenshot() {
                     //     }
                     // }
                     else if (classList.contains("dl")) {
-                        if (ele.dataset.page == CONFIG_DYNAMIC.page || (CONFIG_DYNAMIC.showLines === "All diff" && ele.dataset.page > CONFIG_DYNAMIC.page)) {
+                        if (isShownOnScreen(ele)) {
                             let x1 = ele.getAttribute("x1"), y1 = ele.getAttribute("y1"), x2 = ele.getAttribute("x2"), y2 = ele.getAttribute("y2");
                             if (in_screenshot(x1, y1) || in_screenshot(x2, y2)) {
-                                tex_string += `  \\draw[${Convert2TikzColor(ele.parentElement.getAttribute("stroke"))}] (${RoundCoor(x1)},${RoundCoor(y1)}) -- (${RoundCoor(x2)},${RoundCoor(y2)});\n`;
+                                tex_string += `  \\draw[${Convert2TikzColor(ele.parentElement.getAttribute("stroke"))}] (${RoundCoor(TX(x1))},${RoundCoor(TY(y1))}) -- (${RoundCoor(TX(x2))},${RoundCoor(TY(y2))});\n`;
                             }
                         }
                     }
@@ -1767,6 +2054,14 @@ function take_screenshot() {
                 }
             }
         }
+    }
+    /* hidden extensions (extensions.js), as ticked in the Extensions panel; they are shown on E_infinity only */
+    for (const ele of document.querySelectorAll("#g_extlines .extl")) {
+        if (!isShownOnScreen(ele))
+            continue;
+        const x1 = ele.getAttribute("x1"), y1 = ele.getAttribute("y1"), x2 = ele.getAttribute("x2"), y2 = ele.getAttribute("y2");
+        if (in_screenshot(x1, y1) || in_screenshot(x2, y2))
+            tex_string += `  \\draw[dashed, ${Convert2TikzColor(ele.getAttribute("stroke"))}] (${RoundCoor(TX(x1))},${RoundCoor(TY(y1))}) -- (${RoundCoor(TX(x2))},${RoundCoor(TY(y2))});\n`;
     }
     tex_string += "\\end{scope}\\end{tikzpicture}}\n\\caption{figurename}\n\\end{figure}\n";
     navigator.clipboard.writeText(tex_string);
@@ -1828,7 +2123,7 @@ function updateVisibility() {
             /* the square / k-label overlays follow their own bullet's page */
             const data_json = getJsonForBullet(ele);
             const bullet_json = data_json["bullets"][ele.dataset.i];
-            if (bullet_json['p'] >= CONFIG_DYNAMIC.page)
+            if (bulletOnPage(bullet_json))
                 ele.removeAttribute("style");
             continue;
         }
@@ -1836,7 +2131,7 @@ function updateVisibility() {
             if ((!classList.contains("cw1") || Math.round(ele.getAttribute("cx")) >= sep_right) && (!classList.contains("cw2") || Math.round(ele.getAttribute("cx")) <= sep_left)) {
                 const data_json = getJsonForBullet(ele);
                 const bullet_json = data_json["bullets"][ele.dataset.i];
-                if (bullet_json['p'] >= CONFIG_DYNAMIC.page) {
+                if (bulletOnPage(bullet_json)) {
                     ele.removeAttribute("style");
                     if (bullet_json['p'] == CONFIG.R_PERM && bullet_json['d'] !== null) {
                         if (bullet_json['l'] > 10000 - CONFIG_DYNAMIC.page) {
@@ -1873,7 +2168,7 @@ function updateVisibility() {
                             ele.removeAttribute("style");
                     }
                     else if (classList.contains("sl")) {
-                        if (ele.dataset.page >= CONFIG_DYNAMIC.page && factorIsOn(ele.dataset.cw, ele.dataset.j)) {
+                        if (ele.dataset.page >= CONFIG_DYNAMIC.page && !(ele.dataset.page0 > CONFIG_DYNAMIC.page) && factorIsOn(ele.dataset.cw, ele.dataset.j)) {
                             ele.removeAttribute("style");
                         }
                     }
@@ -1883,12 +2178,21 @@ function updateVisibility() {
                         }
                     }
                     else if (classList.contains("dl") || classList.contains("dlhit")) {
-                        if (ele.dataset.page == CONFIG_DYNAMIC.page || (CONFIG_DYNAMIC.showLines === "All diff" && ele.dataset.page > CONFIG_DYNAMIC.page)) {
+                        if (!(ele.dataset.page0 > CONFIG_DYNAMIC.page) && (ele.dataset.page == CONFIG_DYNAMIC.page || (CONFIG_DYNAMIC.showLines === "All diff" && ele.dataset.page > CONFIG_DYNAMIC.page))) {
                             ele.removeAttribute("style");
                         }
                     }
                     else if (classList.contains("nd") || classList.contains("ndhit")) {
-                        if (ele.dataset.r <= CONFIG_DYNAMIC.dashedLevel && (CONFIG_DYNAMIC.showLines === "All diff" || ele.dataset.r <= CONFIG_DYNAMIC.page)) {
+                        /* a stub of a chart with page intervals (synss) lives on its bullet's pages only */
+                        if (ele.dataset.page0 !== undefined) {
+                            /* synss: the unknown d_r of a bullet alive on pages page0..page, drawn on page r (with "All diff",
+                             * also on the earlier pages of the bullet) */
+                            const r = Number(ele.dataset.r), pg = CONFIG_DYNAMIC.page;
+                            const alive = ele.dataset.page0 <= pg && ele.dataset.page >= pg;
+                            if (alive && r <= CONFIG_DYNAMIC.dashedLevel && (r == pg || (CONFIG_DYNAMIC.showLines === "All diff" && r > pg)))
+                                ele.removeAttribute("style");
+                        }
+                        else if (ele.dataset.r <= CONFIG_DYNAMIC.dashedLevel && (CONFIG_DYNAMIC.showLines === "All diff" || ele.dataset.r <= CONFIG_DYNAMIC.page)) {
                             ele.removeAttribute("style");
                         }
                     }
@@ -1901,11 +2205,13 @@ function updateVisibility() {
             }
         }
     }
+    if (PERIODIC.on) /* the rings follow the bullets of the page */
+        updatePeriodic();
 }
 
 /* Pages E0..E40; plot.html lists E2..E40 (E0/E1 are added in cofseq mode) */
 const select_page_map = { "Einf": CONFIG.R_PERM };
-for (let r = 0; r <= 40; ++r)
+for (let r = 0; r <= 200; ++r)   /* plot.html lists E2..E40; a synthetic chart with page groups lists its own (setupSyntheticPages) */
     select_page_map[`E${r}`] = r;
 
 function on_select_page(event) {
@@ -1994,7 +2300,12 @@ function loadPlot(data_json) {
          * a_0-tower has lambda-torsion -- and `rings` lists the colours of one concentric ring
          * per lambda-torsion a_0-power, drawn outwards. stroke="black" follows the theme. */
         const hollow = bullet['hollow'] === true ? ` fill="transparent" stroke="black" stroke-width="${r / 4}"` : "";
-        const ele_bullet = `<circle data-i="${data_json.iPlotB}" class="p b ${data_json.class}" cx="${cx}" cy="${cy}" r="${r}"${hit}${hollow}> </circle>`;
+        /* "per": flagged periodic by `ss plot_ss`, bit k by method k (see PERIODIC); the class "per<k>" is how
+         * updatePeriodic finds the bullets to circle */
+        let per = "";
+        for (let k = 0, bits = bullet['per'] | 0; bits >> k; ++k)
+            per += bits >> k & 1 ? ` per${k}` : "";
+        const ele_bullet = `<circle data-i="${data_json.iPlotB}" class="p b ${data_json.class}${per}" cx="${cx}" cy="${cy}" r="${r}"${hit}${hollow}> </circle>`;
         bulletGroup(bullet['c']).insertAdjacentHTML("beforeend", ele_bullet);
         if (Array.isArray(bullet['rings']) && bullet['rings'].length > 0) {
             /* at most three rings; a longer tower gets its count printed next to the dot */
@@ -2049,7 +2360,7 @@ function loadPlot(data_json) {
                 const page = Math.min(bullet1['p'], bullet2['p']);
                 /* Born hidden if the picker has already switched this factor off. */
                 const hidden = factorIsOn(data_json.class, line['j']) ? "" : ` style="visibility:hidden"`;
-                const ele_line = `<line class="p sl ${data_json.class}" x1="${trans(bullet1.x)}" y1="${bullet1.y}" x2="${trans(bullet2.x)}" y2="${bullet2.y}" stroke="black" stroke-width="${width}" data-page="${page}" data-cw="${data_json.class}" data-j="${line['j']}"${hidden}> </line>`;
+                const ele_line = `<line class="p sl ${data_json.class}" x1="${trans(bullet1.x)}" y1="${bullet1.y}" x2="${trans(bullet2.x)}" y2="${bullet2.y}" stroke="black" stroke-width="${width}" data-page="${page}"${linePage0(bullet1, bullet2)} data-cw="${data_json.class}" data-j="${line['j']}"${hidden}> </line>`;
                 g_strtlines.insertAdjacentHTML("beforeend", ele_line);
             }
         }
@@ -2062,7 +2373,7 @@ function loadPlot(data_json) {
                 const bullet2 = data_json["bullets"][j];
                 const width = Math.min(bullet1['r'], bullet2['r']) / 4;
                 const page = Math.min(bullet1['p'], bullet2['p']);
-                const ele_line = `<line class="p dl ${data_json.class}" x1="${trans(bullet1.x)}" y1="${bullet1.y}" x2="${trans(bullet2.x)}" y2="${bullet2.y}" stroke-width="${width}" data-page="${page}"> </line>`;
+                const ele_line = `<line class="p dl ${data_json.class}" x1="${trans(bullet1.x)}" y1="${bullet1.y}" x2="${trans(bullet2.x)}" y2="${bullet2.y}" stroke-width="${width}" data-page="${page}"${linePage0(bullet1, bullet2)}> </line>`;
                 diffLineGroup(diff["r"]).insertAdjacentHTML("beforeend", ele_line);
                 /* Its click target: same geometry, several times the width, invisible. Class
                  * "dlhit" rather than "dl" on purpose -- updateVisibility gives it the same page
@@ -2077,7 +2388,7 @@ function loadPlot(data_json) {
                  * missing is the matching and display path -- see the note on `main_plot_cofseq` in
                  * `ss/plot.cpp` for why, and for what it would take. */
                 if (MODE === "ss") {
-                    const hit = `<line class="p dlhit ${data_json.class}" x1="${trans(bullet1.x)}" y1="${bullet1.y}" x2="${trans(bullet2.x)}" y2="${bullet2.y}" stroke-width="${width * 8}" data-page="${page}" data-pf="${data_json.iPlotDL}"> </line>`;
+                    const hit = `<line class="p dlhit ${data_json.class}" x1="${trans(bullet1.x)}" y1="${bullet1.y}" x2="${trans(bullet2.x)}" y2="${bullet2.y}" stroke-width="${width * 8}" data-page="${page}"${linePage0(bullet1, bullet2)} data-pf="${data_json.iPlotDL}"> </line>`;
                     g_diffhits.insertAdjacentHTML("beforeend", hit);
                 }
             }
@@ -2103,12 +2414,13 @@ function loadPlot(data_json) {
         const nd = data_json["nds"][data_json.iPlotND];
         const bullet1 = data_json["bullets"][nd["i"]];
         const width = bullet1['r'] / 4;
-        const ele_line = `<line class="p nd ${data_json.class}" x1="${trans(bullet1.x)}" y1="${bullet1.y}" x2="${trans(Math.round(bullet1.x)) - 1}" y2="${Math.round(bullet1.y) + nd['r']}" stroke-width="${width}" stroke-dasharray="0.1,0.1" data-r="${nd['r']}"> </line>`;
+        const ndPages = bullet1['p0'] === undefined ? "" : ` data-page0="${bullet1['p0']}" data-page="${bullet1['p']}"`;
+        const ele_line = `<line class="p nd ${data_json.class}" x1="${trans(bullet1.x)}" y1="${bullet1.y}" x2="${trans(Math.round(bullet1.x)) - 1}" y2="${Math.round(bullet1.y) + nd['r']}" stroke-width="${width}" stroke-dasharray="0.1,0.1" data-r="${nd['r']}"${ndPages}> </line>`;
         diffLineGroup(nd["r"]).insertAdjacentHTML("beforeend", ele_line);
         /* A click target for the dashed stub, as "dlhit" is for a drawn differential: the same
          * geometry, eight times as wide, invisible. Only shift-click uses it (a highlight); its own
          * class "ndhit" keeps it out of anything that keys off "nd". */
-        const hit = `<line class="p ndhit ${data_json.class}" x1="${trans(bullet1.x)}" y1="${bullet1.y}" x2="${trans(Math.round(bullet1.x)) - 1}" y2="${Math.round(bullet1.y) + nd['r']}" stroke-width="${width * 8}" data-r="${nd['r']}" data-i="${nd['i']}"> </line>`;
+        const hit = `<line class="p ndhit ${data_json.class}" x1="${trans(bullet1.x)}" y1="${bullet1.y}" x2="${trans(Math.round(bullet1.x)) - 1}" y2="${Math.round(bullet1.y) + nd['r']}" stroke-width="${width * 8}" data-r="${nd['r']}" data-i="${nd['i']}"${ndPages}> </line>`;
         g_diffhits.insertAdjacentHTML("beforeend", hit);
     }
     if (data_json.iPlotB < data_json["bullets"].length || data_json.iPlotSL < keys_prods.length || data_json.iPlotDL < data_json["diffs"].length || data_json.iPlotND < data_json["nds"].length || ("bullets_p" in data_json && data_json.iPlotBP < data_json["bullets_p"].length)) {
@@ -2200,7 +2512,7 @@ function loadScript(path, on_load, on_error) {
  *   bullets/basis/prods/diffs/nds, but a "chunks" list) plus chunk files, each holding those
  *   five for a range of stems, under GLOBAL class ids (ss/plot.cpp, WriteSpectrumChart).
  *   `loadChart` loads the chunks the window needs -- ?stem_min= / ?stem_max= in the URL, set
- *   from charts.html -- and `assembleChart` renumbers them into the usual one-file form,
+ *   from index.html -- and `assembleChart` renumbers them into the usual one-file form,
  *   dropping every product, differential and dash whose other end is not loaded. With no
  *   window and an unchunked file the chart object is handed over untouched.
  ***********************************************************************/
@@ -2404,12 +2716,59 @@ function buildSyntheticLegend(data_json) {
         return;
     }
     let html = `<b>&lambda;-torsion</b>`;
+    /* legend_ge: the key drawn as "lambda^{>= k}" (algnov5's synthetic.py lumps 9 and up; -1: none) */
+    const ge = syn.legend_ge === undefined ? 9 : syn.legend_ge;
     for (const k of Object.keys(syn.legend).map(Number).sort((a, b) => a - b)) {
-        const lab = k === 0 ? "free" : (k === 9 ? "&lambda;<sup>&ge;9</sup>" : `&lambda;<sup>${k}</sup>`);
+        const lab = k < 0 ? "&lambda;<sup>?</sup> (order undetermined)" : (k === 0 ? "free" : (k === ge ? `&lambda;<sup>&ge;${k}</sup>` : `&lambda;<sup>${k}</sup>`));
         html += `<span>${synSwatch(syn.legend[k])}${lab}</span>`;
     }
     document.body.insertAdjacentHTML("beforeend", `<div id="div_synlegend">${html}</div>`);
-    document.getElementById("title").innerHTML = `${DATA_NAME}: synthetic ANSS E<sub>2</sub>`;
+    document.getElementById("title").innerHTML = syn.title ? `${DATA_NAME}: ${syn.title}` : `${DATA_NAME}: synthetic ANSS E<sub>2</sub>`;
+    setupSyntheticPages(syn);
+}
+
+/* A bullet is shown on pages p0..p (p0 absent: from the start) */
+function bulletOnPage(bullet_json) {
+    return bullet_json['p'] >= CONFIG_DYNAMIC.page && !(bullet_json['p0'] > CONFIG_DYNAMIC.page);
+}
+/* the first page of a line between two bullets with page intervals, as a data attribute */
+function linePage0(b1, b2) {
+    if (b1['p0'] === undefined && b2['p0'] === undefined)
+        return "";
+    return ` data-page0="${Math.max(b1['p0'] | 0, b2['p0'] | 0)}"`;
+}
+/* synss charts: every page E2 .. E_{last}, past which nothing changes (the last group of pages starts there), and
+ * Einf -- the list plot.html has, cut or extended to the chart; a d_r is drawn on page E_r */
+function setupSyntheticPages(syn) {
+    if (!Array.isArray(syn.pages) || syn.pages.length === 0)
+        return;
+    const last = syn.pages[syn.pages.length - 1];
+    let html = "";
+    for (let r = 2; r <= last; ++r)
+        html += `<option>E${r}</option>`;
+    html += `<option>Einf</option>`;
+    select_page.innerHTML = html;
+    select_page.value = "E2";
+    CONFIG_DYNAMIC.page = 2;
+}
+
+/* "stem_range" ([lo, hi], ss.json "plot_stem_range"): the chart spans stems lo..hi instead of the default 0..12000,
+ * drawn shifted by "stem_offset" so that lo is world x = 0. Panning stops at hi, and unless the URL places the
+ * camera, the chart opens fitted to the whole range. */
+function applyStemRange() {
+    if (MODE !== "ss" || !Array.isArray(DATA_JSON["stem_range"]))
+        return;
+    const [lo, hi] = DATA_JSON["stem_range"];
+    const off = DATA_JSON["stem_offset"] || 0;
+    CONFIG.x_max = Math.max(1, hi + off);
+    CONFIG.x_max_init = CONFIG.x_max;
+    windowResize();
+    if (URL_PARAMS.get("x") === null && URL_PARAMS.get("scale") === null) {
+        const unit = (window.innerWidth - CONFIG.margin) / (hi - Math.min(lo, -off) + 1);
+        camera.unit_svg = clip(unit, CONFIG_DYNAMIC.camera_unit_screen_min, CONFIG_DYNAMIC.camera_unit_screen_max);
+        camera.o_svg = new Vector(CONFIG.margin + 0.5 * camera.unit_svg, CONFIG.margin + 0.5 * camera.unit_svg);
+        camera.translate(new Vector(0, 0));
+    }
 }
 
 function processParams() {
@@ -2446,13 +2805,19 @@ function processParams() {
         : (cb) => loadScript(`${dir}/${data}.js`, () => cb(globalThis[`DATA_JSON_${data}`]));
     loadMain((data_json) => {
         DATA_JSON = data_json;
+        applyStemRange();
         buildSyntheticLegend(DATA_JSON);
         addRects();
         if (MODE === "ss") {
             DATA_JSON.class = "cw";
+            /* a one-line note (w0_chart.py: the grading and the completeness range), in the legend box */
+            if (DATA_JSON["note"] && !DATA_JSON["synthetic"])
+                document.body.insertAdjacentHTML("beforeend", `<div id="div_synlegend">${DATA_JSON["note"]}</div>`);
             registerFactorChart(DATA_JSON, data); /* sets the factor set Plot's first pass reads */
             buildFactorPanel();
+            initPeriodic(DATA_JSON);
             Plot(DATA_JSON);
+            buildSliceControl();
 
             /* module */
             if ("over" in DATA_JSON) {
@@ -2509,7 +2874,10 @@ function processParams() {
         }
         /* cofseq */
         else if (MODE === "cofseq") {
-            const n0 = Math.min(0, -DATA_JSON["degs_maps"][0][0], -DATA_JSON["degs_maps"][0][0] - DATA_JSON["degs_maps"][1][0]);
+            /* "stem_min" (sanss/scripts/weight_triple.py): the chart has negative stems; lowering the column origin by
+             * it keeps every bullet at world x >= 0, where the camera and grid live, and getAxisNumber still labels
+             * each sub-column with its own stem. Absent elsewhere, so other cofseq charts are unchanged. */
+            const n0 = Math.min(0, -DATA_JSON["degs_maps"][0][0], -DATA_JSON["degs_maps"][0][0] - DATA_JSON["degs_maps"][1][0], DATA_JSON["stem_min"] ?? 0);
             CONFIG.x_min_cofseq = [n0 + DATA_JSON["degs_maps"][0][0] + DATA_JSON["degs_maps"][1][0], n0 + DATA_JSON["degs_maps"][0][0], n0];
 
             for (let iCw = 0; iCw < 3; ++iCw) {
@@ -2520,8 +2888,8 @@ function processParams() {
                 registerFactorChart(DATA_JSON["cofseq_groups"][iCw], DATA_JSON["names"][iCw]);
                 Plot(DATA_JSON["cofseq_groups"][iCw]);
 
-                /* A file post-processed by slim_charts.js carries the basis entries its bullets use (keyed
-                 * by global id) and the generator names: nothing more to load. */
+                /* `ss plot_cofseq` writes the basis entries its bullets use (keyed by global id) and the
+                 * generator names into the group: nothing more to load. Older files lack them. */
                 if ("basis" in DATA_JSON["cofseq_groups"][iCw])
                     continue;
                 /* the whole term, unwindowed: the cofiber-sequence file indexes its basis by global id */

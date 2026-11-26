@@ -29,6 +29,7 @@
     --sel-ring: #d40000;    /* ring around the selected class */
     --prod-hl: green;       /* the selected class's products (g_prod) and their bidegree squares */
     --tower: #c2255c;       /* tower lines (main.js, TOWERS) */
+    --periodic: #e8590c;    /* classes flagged periodic, and their line (main.js, PERIODIC) */
     --line-a0: #d40000;     /* plot3d.html: a_0-multiplication */
     --line-lam: #1f5fbf;    /* plot3d.html: lambda-multiplication */
 }
@@ -427,6 +428,7 @@ svg {
     --proof-caveat: #d3a05e;
     --sel-ring: #ff5252;
     --prod-hl: #4dff88;
+    --periodic: #ffa94d;
     --tower: #ff7eb6;
     --line-a0: #ff5252;
     --line-lam: #7fb0ff;
@@ -509,6 +511,11 @@ svg {
 /* The cofseq chart's column bands (main.js's addRects): the same wash, inverted. */
 :root[data-theme="dark"] .csbg {
     fill: #222;
+}
+
+/* The weight chart's column tint (main.js addRects): fainter on black, where the same opacity reads too loud. */
+:root[data-theme="dark"] .wcolbg {
+    opacity: 0.12;
 }
 
 /************************************************************************
@@ -917,4 +924,46 @@ svg {
 
 .graph_err:empty {
     display: none;
+}
+
+/* The "periodic" toggle (main.js, PERIODIC): `ss plot_ss` flags a class with "per" (bit k: method k), loadPlot gives
+ * its bullet the classes "per<k>", and while the toolbar button is on updatePeriodic puts a ring in g_periodic around
+ * every such bullet of a ticked method. The bullet itself is not restyled, so its colour (a generator's blue) and
+ * its filling (hollow on the current page) stay readable. */
+#g_periodic circle {
+    fill: none;
+    stroke: var(--periodic);
+}
+#g_periodic line {
+    stroke: var(--periodic);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+    vector-effect: non-scaling-stroke;
+}
+/* the "weight" method's lines of weight w >= 1 */
+#g_periodic line.w {
+    stroke-width: 1;
+    stroke-dasharray: 2 4;
+}
+/* the methods' checkboxes, in the toolbar next to the button */
+#span_periodic {
+    display: inline-block;
+    line-height: 30px;
+    vertical-align: top;
+    color: var(--text, inherit);
+}
+#span_periodic label {
+    margin-right: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+#span_periodic input {
+    margin: 0 3px 0 0;
+    vertical-align: middle;
+}
+#button_periodic.on {
+    background: var(--periodic);
+    border-color: var(--periodic);
+    color: #fff;
 }

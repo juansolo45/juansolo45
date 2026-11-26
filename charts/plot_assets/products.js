@@ -209,7 +209,8 @@ function products_on_pointerup(event) {
     const bullet = PRODUCTS.data.bullets[local];
     if (!bullet)
         return;
-    const stem = Math.round(bullet.x), s = Math.round(bullet.y), k = local - bullet.i0;
+    /* "stem_offset"/"s_offset": a chart with negative stems or filtrations is drawn shifted (ss plot_ss) */
+    const stem = Math.round(bullet.x) - (PRODUCTS.data.stem_offset || 0), s = Math.round(bullet.y) - (PRODUCTS.data.s_offset || 0), k = local - bullet.i0;
     if (PRODUCTS.find) {
         products_find(stem, s, k);
         return;
@@ -993,7 +994,7 @@ function products_times_factor(local, j) {
     const b = data.bullets[local];
     if (!f || !b)
         return [];
-    const stem = Math.round(b.x), s = Math.round(b.y), k = local - b.i0;
+    const stem = Math.round(b.x) - (data.stem_offset || 0), s = Math.round(b.y) - (data.s_offset || 0), k = local - b.i0;
     const [fstem, fs] = data.degs_factors[j];
     const degP = [stem + fstem, s + fs];
     if (!chart.hasDeg(degP[0], degP[1]))
@@ -1010,8 +1011,8 @@ function products_times_factor(local, j) {
         return inv.inds.map((t) => trows[t].local);
     }
     catch (err) {
-        if (err instanceof SSAlg.NoBasis || err instanceof SSAlg.NotLoaded)
-            return []; /* as the exporter: an unnamed class or an unloaded bidegree draws nothing */
+        if (err instanceof SSAlg.NoBasis || err instanceof SSAlg.NotLoaded || err instanceof SSAlg.NotExported)
+            return []; /* as the exporter: an unnamed class, an unloaded bidegree or one outside the plot window draws nothing */
         throw err;
     }
 }
