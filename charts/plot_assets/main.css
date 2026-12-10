@@ -132,23 +132,70 @@ svg {
     border-bottom: 0;
 }
 
-/* div_binfo */
-#div_binfo {
+/* The two click panels, fixed in the top left corner and drawn alike: div_binfo (the clicked class, its name in
+ * the head) and div_proof (the clicked differential, why it holds; main.js's show_proof). A head with a bold
+ * title and a close button, then a scrolling body. Opaque, and above the synthetic legend, which sits there too. */
+#div_binfo,
+#div_proof {
     visibility: hidden;
     position: fixed;
+    left: 8px;
+    top: 8px;
+    z-index: 20;
+    box-sizing: border-box;
+    max-width: calc(100vw - 16px);
+    display: flex;
+    flex-direction: column;
     background: var(--panel-bg);
-    color: var(--panel-fg);
-    opacity: 0.9;
-    padding: 3px;
+    opacity: 1;
     border: 1px solid var(--panel-border);
+    box-shadow: 2px 2px 2px 0px var(--panel-shadow);
+    font-family: sans-serif;
+    font-size: 16px;
+    color: var(--panel-fg);
     touch-action: none;
 }
 
-#div_binfo p {
-    position: relative;
-    display: block;
-    text-align: center;
-    margin: 5px;
+#div_binfo {
+    min-width: 280px;
+    max-height: calc(100vh - 16px);
+}
+
+#div_proof {
+    width: 480px;
+    max-height: 70vh;
+}
+
+.panel_head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-bottom: 1px solid var(--panel-rule);
+}
+
+.panel_title {
+    flex: 1;
+    font-weight: bold;
+}
+
+.panel_head button {
+    font-size: 14px;
+    padding: 1px 6px;
+    cursor: pointer;
+}
+
+.panel_body {
+    overflow-y: auto;
+    padding: 6px 8px;
+}
+
+.panel_body p {
+    margin: 0 0 6px 0;
+}
+
+#div_binfo_body p {
+    overflow-wrap: anywhere;
 }
 #circle_selected {
     stroke: var(--sel-ring);
@@ -298,49 +345,9 @@ svg {
     white-space: nowrap;
 }
 
-/* div_proof -- why a differential holds (see main.js's show_proof) */
-#div_proof {
-    visibility: hidden;
-    position: fixed;
-    max-height: 60vh;
-    width: 380px;
-    display: flex;
-    flex-direction: column;
-    background: var(--panel-bg);
-    opacity: 0.97;
-    border: 1px solid var(--panel-border);
-    box-shadow: 2px 2px 2px 0px var(--panel-shadow);
-    font-family: sans-serif;
-    font-size: 12px;
-    color: var(--panel-fg);
-}
-
-#div_proof_head {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 4px 6px;
-    border-bottom: 1px solid var(--panel-rule);
-}
-
-#div_proof_title {
-    flex: 1;
-    font-weight: bold;
-}
-
-#div_proof_head button {
-    font-size: 11px;
-    padding: 1px 5px;
-    cursor: pointer;
-}
-
-#div_proof_body {
-    overflow-y: auto;
-    padding: 6px 8px;
-}
-
-#div_proof_body p {
-    margin: 0 0 6px 0;
+/* div_proof's contents (the panel itself is styled with div_binfo above) */
+#div_proof_body .factor_deg {
+    font-size: 0.85em;
 }
 
 .proof_reason {
@@ -351,7 +358,7 @@ svg {
 /* One sentence of a proof note per box (ss/proof_text.cpp); prose with KaTeX, so no monospace. */
 .proof_note {
     white-space: normal;
-    font-size: 12px;
+    font-size: inherit;
     line-height: 1.45;
     background: var(--note-bg);
     border-left: 3px solid var(--note-border);

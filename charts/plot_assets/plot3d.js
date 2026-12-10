@@ -671,7 +671,7 @@ function showInfo(dot, inst, event) {
     selected.position.set(dotPos[3 * inst], dotPos[3 * inst + 1], dotPos[3 * inst + 2]);
     selected.visible = true;
     const P = DATA.pos, n = P[3 * dot], s = P[3 * dot + 1], f = P[3 * dot + 2];
-    document.getElementById("p_latex").innerHTML = `LaTeX: ${kx(DATA.tex[dot])}`;
+    document.getElementById("p_latex").innerHTML = `Name: ${kx(DATA.tex[dot])}`;
     document.getElementById("p_deg").innerHTML = `(n, s, f) = (${n}, ${s}, ${f}) &nbsp; weight ${DATA.w[dot]}` +
         (DATA.a0_arrows.includes(dot) ? " &nbsp;(a<sub>0</sub>-tower continues beyond W<sub>max</sub>)" : "") +
         (DATA.lam_arrows.includes(dot) ? " &nbsp;(&lambda;-free)" : "") +
@@ -680,13 +680,7 @@ function showInfo(dot, inst, event) {
         (Array.isArray(DATA.info) ? "<br>" + String(DATA.info[dot]).split("\n").map(line =>
             line.split("$").map((part, k) => k % 2 ? kx(part) : part.replace(/&/g, "&amp;").replace(/</g, "&lt;")).join("")).join("<br>") : "");
     const div = document.getElementById("div_binfo");
-    div.style.visibility = "visible";
-    div.style.left = `${event.clientX + 12}px`;
-    div.style.top = `${event.clientY + 12}px`;
-    /* keep it on screen */
-    const rect = div.getBoundingClientRect();
-    if (rect.right > window.innerWidth - 8) div.style.left = `${Math.max(8, window.innerWidth - rect.width - 8)}px`;
-    if (rect.bottom > window.innerHeight - 8) div.style.top = `${Math.max(8, window.innerHeight - rect.height - 8)}px`;
+    div.style.visibility = "visible"; /* fixed in the top left corner (main.css, #div_binfo) */
     requestRender();
 }
 
@@ -708,6 +702,7 @@ function wireUI() {
 
     const toggle = key => { show[key] = !show[key]; applyVisibility(); };
     document.getElementById("button_reset").onclick = () => resetView();
+    document.getElementById("button_binfo_close").onclick = () => hideInfo();
     document.getElementById("button_adams").onclick = () => viewAdams();
     document.getElementById("button_an").onclick = () => viewAdamsNovikov();
     wireGraph();

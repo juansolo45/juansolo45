@@ -736,12 +736,90 @@ function renderMixed(s) {
     return html;
 }
 
+/* Spectrum names as ss.json spells them, in TeX: smash factors joined by "_" (V1_Cb2p5 is V(1) ^ C beta_2), an
+ * optional prime or chart suffix on the whole (p5, p3, anss) and "_u" for a Laurent chart. null unless every
+ * factor is one of SPECTRUM_FACTORS, so an unknown name (Y2loc, Sig2loc, ...) is left as it is. */
+const SPECTRUM_FACTORS = [
+    [/^S0$/, () => "S^0"],
+    [/^V(\d)r?$/, (m) => `V(${m[1]})`],
+    [/^C([ab])(\d+)$/, (m) => `C${m[1] === "a" ? "\\alpha" : "\\beta"}_{${m[2]}}`],
+    [/^C(eta|nu|sigma)$/, (m) => `C\\${m[1]}`],
+    [/^C(\d+)$/, (m) => `C${m[1]}`],
+    [/^T1sk$/, () => "T(1)^{(32)}"],                 /* the 32-skeleton of T(1) (README, "T1sk") */
+    [/^(tmf|ko|ku)$/, (m) => `\\mathrm{${m[1]}}`],
+    [/^(Q|DQ|Y)$/, (m) => m[1]],
+    [/^(D?)A1$/, (m) => `${m[1]}A_1`],                /* A1_10 is the model A_1[10] */
+    [/^M2$/, () => "M_2"],                            /* Carrick-Hill-Ravenel's M2 (Adams.json) */
+];
+
+function spectrumTex(name) {
+    let s = String(name), laurent = false;
+    if (s.endsWith("_u")) {
+        laurent = true;
+        s = s.slice(0, -2);
+    }
+    s = s.replace(/(p\d|anss)$/, "");
+    const parts = s.split("_"), out = [];
+    for (let k = 0; k < parts.length; ++k) {
+        let tex = null;
+        for (const [re, f] of SPECTRUM_FACTORS) {
+            const m = parts[k].match(re);
+            if (m) {
+                tex = f(m);
+                break;
+            }
+        }
+        if (tex === null)
+            return null;
+        if (/A_1$/.test(tex) && /^\d+$/.test(parts[k + 1] || ""))
+            tex += `[${parts[++k]}]`;
+        out.push(tex);
+    }
+    const tex = out.join(" \\wedge ");
+    return laurent ? `${out.length > 1 ? `(${tex})` : tex}[u^{\\pm 1}]` : tex;
+}
+
+/* the multiplier k of a map name "X__Y_by_k" */
+function multiplierTex(k) {
+    const m = String(k).match(/^([ab])(\d+)$/);
+    if (m)
+        return `${m[1] === "a" ? "\\alpha" : "\\beta"}_{${m[2]}}`;
+    return /^(eta|nu|sigma|epsilon|kappa|rho|mu|zeta|theta)$/.test(k) ? `\\${k}` : String(k);
+}
+
+/* A proof string with its spectrum names in TeX. `ss` writes them as plain words in the text ("in V1rp5 (198,2)")
+ * and as \mathrm{V0\_Ca1p5} inside $...$ (ss/proof_text.cpp TexSpectrum). The map "S0__Ceta_by_nu", which the text
+ * calls S0 -> Ceta_by_nu, is the map S0 -> Ceta of degree nu. Done here rather than in `ss`, so charts plotted
+ * before need no new plot. */
+function texSpectra(s) {
+    return String(s).split("$").map((part, k) => {
+        if (k % 2 === 0)
+            return part.replace(/\b[A-Za-z][A-Za-z0-9_]*\b/g, (w) => {
+                const tex = spectrumTex(w);
+                return tex === null ? w : `$${tex}$`;
+            });
+        return part.replace(/(\\to\s*)?\\mathrm\{([^{}]*)\}/g, (all, to, raw) => {
+            const name = raw.replace(/\\_/g, "_");
+            const by = name.match(/^(.*)_by_([A-Za-z0-9]+)$/);
+            if (by && spectrumTex(by[1]) !== null)
+                return `${to ? `\\xrightarrow{${multiplierTex(by[2])}}` : ""} ${spectrumTex(by[1])}`;
+            const tex = spectrumTex(name);
+            return tex === null ? all : `${to || ""}${tex}`;
+        });
+    }).join("$");
+}
+
+/* renderMixed for the differential panel: spectrum names in TeX */
+function renderProof(s) {
+    return renderMixed(texSpectra(s));
+}
+
 function renderNoteLines(lines) {
     if (lines === undefined)
         return "";
     if (!Array.isArray(lines)) /* a chart plotted before 2026-10-11: the raw note */
         return `<div class="proof_note">${escapeHtml(lines)}</div>`;
-    return lines.map(l => `<div class="proof_note">${renderMixed(l)}</div>`).join("");
+    return lines.map(l => `<div class="proof_note">${renderProof(l)}</div>`).join("");
 }
 
 function reasonOf(code) {
@@ -753,8 +831,13 @@ function hide_proof() {
     div_proof.style.visibility = "hidden";
 }
 
-/* `iDiff` indexes DATA_JSON["diffs"]; (posX, posY) is where the click landed. */
-function show_proof(iDiff, posX, posY) {
+function hide_binfo() {
+    div_binfo_style.visibility = "hidden";
+}
+
+/* `iDiff` indexes DATA_JSON["diffs"]. The panel is fixed in the top left corner (main.css, #div_proof), like the
+ * class info panel, wherever the click landed. */
+function show_proof(iDiff) {
     const diff = DATA_JSON["diffs"][iDiff];
     if (diff === undefined)
         return;
@@ -768,13 +851,11 @@ function show_proof(iDiff, posX, posY) {
         const variable = `PROOFS_JSON_${DATA_NAME}`;
         if (!globalThis[variable]) {
             div_proof_body.innerHTML = `<p class="proof_caveat">Loading the proofs&hellip;</p>`;
-            div_proof.style.left = `${posX + 12}px`;
-            div_proof.style.top = `${posY + 12}px`;
             div_proof.style.visibility = "visible";
             const dir = URL_PARAMS.get("diagram") || "mix";
             loadScript(`${dir}/${DATA_JSON["proofs"]}`, () => {
                 if (globalThis[variable] && div_proof.style.visibility === "visible")
-                    show_proof(iDiff, posX, posY);
+                    show_proof(iDiff);
             }, () => { div_proof_body.innerHTML = `<p>Could not load ${escapeHtml(DATA_JSON["proofs"])}.</p>`; });
             return;
         }
@@ -794,12 +875,12 @@ function show_proof(iDiff, posX, posY) {
     else {
         const reason = reasonOf(pf["code"]);
         const modern = pf["proved"] !== undefined; /* plotted since 2026-10-11: names and TeX */
-        html += `<p><span class="proof_reason">${renderMixed(reason.short)}</span>`;
+        html += `<p><span class="proof_reason">${renderProof(reason.short)}</span>`;
         if (reason.long)
-            html += ` &mdash; ${renderMixed(reason.long)}`;
+            html += ` &mdash; ${renderProof(reason.long)}`;
         html += `</p>`;
         if (modern)
-            html += `<p>${renderMixed(pf["proved"])}</p>`;
+            html += `<p>${renderProof(pf["proved"])}</p>`;
         if (pf["code"] === "unavailable") {
             html += `<p class="proof_caveat">No derivation record was saved for this differential, so the chart cannot distinguish a degree, naturality, Adams d<sub>2</sub>, product, cofiber, or other deduction.</p>`;
         }
@@ -814,7 +895,7 @@ function show_proof(iDiff, posX, posY) {
                 const nested = step["depth"] > 1;
                 html += nested ? `<li class="proof_step_nested">` : `<li>`;
                 if (modern)
-                    html += `${nested ? "Within it: " : ""}${renderMixed(step["proved"])}`;
+                    html += `${nested ? "Within it: " : ""}${renderProof(step["proved"])}`;
                 else
                     html += `d<sub>${diff["r"]}</sub>(${proofVec(step["x"])}) = ${proofVec(step["dx"])}`;
                 html += renderNoteLines(step["note"]);
@@ -826,21 +907,12 @@ function show_proof(iDiff, posX, posY) {
             html += `<p class="proof_caveat">No refutation is recorded next to this row in log.db.</p>`;
         if (modern ? pf["ambiguous"] === true : pf["exact"] === false)
             html += `<p class="proof_caveat">This bidegree carries more than one d<sub>${diff["r"]}</sub>, and the log
-                     records ${modern ? renderMixed(pf["logged"]) : "its differential"} in a form that matches this
+                     records ${modern ? renderProof(pf["logged"]) : "its differential"} in a form that matches this
                      one only by bidegree and length, so the proof above may be about another of them.</p>`;
     }
     div_proof_body.innerHTML = html;
-
-    /* Keep the panel on screen regardless of where the click landed. Its height depends on how
-     * long the proof is, so make it visible first and measure -- a fixed guess overflows the bottom
-     * of the window on the long deductions, which are exactly the ones worth reading. */
-    const margin = 8;
-    div_proof.style.left = "0px";
-    div_proof.style.top = "0px";
+    div_proof_body.scrollTop = 0;
     div_proof.style.visibility = "visible";
-    const h = div_proof.offsetHeight, w = div_proof.offsetWidth;
-    div_proof.style.left = Math.max(margin, Math.min(posX + 12, window.innerWidth - w - margin)) + "px";
-    div_proof.style.top = Math.max(margin, Math.min(posY + 12, window.innerHeight - h - margin)) + "px";
 }
 
 /************************************************************************
@@ -1464,7 +1536,8 @@ function on_periodic_method(k, checked) {
     updatePeriodic();
 }
 
-/* the info box's lines for the selected class: one per method that flags it, ticked or not */
+/* the info box's line for the selected class when some method flags it: just "v_2-periodic on E_2" (which method,
+ * and its inequality, are in the button's tooltips) */
 function periodicInfo(bullet_json, data_json) {
     const p_per = document.getElementById("p_per"), info = data_json && data_json["periodic"];
     if (!p_per)
@@ -1475,22 +1548,7 @@ function periodicInfo(bullet_json, data_json) {
         return;
     }
     const tex = (str) => katex.renderToString(str, { throwOnError: false });
-    const lines = [];
-    periodicMethods(info).forEach((m, k) => {
-        if (!(bullet_json['per'] >> k & 1))
-            return;
-        if (m["method"] === "weight") {
-            const [A, B, C] = m["region"], nw = bullet_json['nw'];
-            const known = nw !== undefined && nw !== null;
-            const w = known ? (Array.isArray(nw) ? Math.max(...nw) : nw) : bullet_json['per_w'];
-            lines.push(`${escapeHtml(m["label"])}: ${tex(`n<${A}s+${B}w+${C}`)} with ${tex(`w${known ? "=" : "\\ge"}${w}`)}`);
-        }
-        else {
-            const [den, c] = m["line"];
-            lines.push(`nonzero in ${escapeHtml(m["via"])}, above ${tex(`s=(n+${c})/${den}`)}`);
-        }
-    });
-    p_per.innerHTML = `${tex(info["name"])}-periodic on ${tex("E_2")}: ` + lines.join("; ");
+    p_per.innerHTML = `${tex(info["name"])}-periodic on ${tex("E_2")}`;
     p_per.style.display = "";
 }
 
@@ -1666,13 +1724,9 @@ function on_pointerup(event) {
                 /* tower mode: the click drew or removed a tower */
             }
             else if (bullet == bullet_selected) {
-                /* Info pane */
-                const posX = event.clientX;
-                const posY = window.innerHeight - event.clientY;
-
-                div_binfo_style.left = posX + "px";
-                div_binfo_style.bottom = posY + "px";
+                /* Info pane: fixed in the top left corner, the class's name in its head (main.css, #div_binfo) */
                 div_binfo_style.visibility = "visible";
+                document.getElementById("div_binfo_body").scrollTop = 0;
 
                 const bullet_json = getJsonForBullet(bullet)["bullets"][bullet.dataset.i];
 
@@ -1696,7 +1750,7 @@ function on_pointerup(event) {
                 p_base.innerHTML = `Basis: ${bullet_json['b']}`;
                 const str_base = latexBullet(bullet);
                 const tex_base = katex.renderToString(sliceLatex(str_base), { throwOnError: false });
-                p_latex.innerHTML = `LaTeX: ${tex_base}`;
+                p_latex.innerHTML = `Name: ${tex_base}`;
                 showSynthetic(bullet_json, getJsonForBullet(bullet), str_base);
 
                 const level = bullet_json['l'];
@@ -1723,7 +1777,7 @@ function on_pointerup(event) {
                 p_known.style.display = str_known === "" ? "none" : "";
             }
             else if (bullet.classList.contains("dlhit")) {
-                show_proof(Number(bullet.dataset.pf), event.clientX, event.clientY);
+                show_proof(Number(bullet.dataset.pf));
             }
             else if (bullet.classList.contains("b")) {
                 if (bullet_selected !== null) {
@@ -2688,7 +2742,7 @@ function synSwatch(color) {
 function showSynthetic(bullet_json, data_json, name) {
     let p_syn = document.getElementById("p_syn");
     if (p_syn === null) {
-        document.getElementById("div_binfo").insertAdjacentHTML("beforeend", `<div id="p_syn"></div>`);
+        document.getElementById("div_binfo_body").insertAdjacentHTML("beforeend", `<div id="p_syn"></div>`);
         p_syn = document.getElementById("p_syn");
     }
     if (bullet_json["summand"] === undefined) {
@@ -2696,18 +2750,12 @@ function showSynthetic(bullet_json, data_json, name) {
         return;
     }
     const kx = (s) => katex.renderToString(s, { throwOnError: false });
-    /* the LaTeX line shows the summand the class generates, A_0/(...)\{x\}, the degree is the abutment's (s+w,n,s) */
-    p_latex.innerHTML = `LaTeX: ${kx(`${bullet_json["summand"]}\\{${name}\\}`)}`;
+    /* the name in the head shows the summand the class generates, A_0/(...)\{x\}, the degree is the abutment's (s+w,n,s) */
+    p_latex.innerHTML = `Name: ${kx(`${bullet_json["summand"]}\\{${name}\\}`)}`;
     p_deg.innerHTML = `Deg: (${bullet_json["abut"].join(",")})`;
     p_order.style.display = "none";   /* the summand already says it */
-    /* the torsion is already in the LaTeX line, so the panel carries nothing more */
+    /* the torsion is already in the name, so the panel carries nothing more */
     p_syn.style.display = "none";
-    /* the panel opens at the click and the module line can be wide: keep it on screen */
-    const div = document.getElementById("div_binfo");
-    const rect = div.getBoundingClientRect();
-    if (rect.right > window.innerWidth) {
-        div.style.left = Math.max(0, window.innerWidth - rect.width - 8) + "px";
-    }
 }
 
 function buildSyntheticLegend(data_json) {

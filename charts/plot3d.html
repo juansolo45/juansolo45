@@ -30,7 +30,6 @@
     #div_menubar label { color: var(--panel-fg); font-size: 13px; }
     #status { color: var(--panel-muted); font-size: 12px; margin-left: 6px; }
     #div_binfo { max-width: 60vw; }
-    #div_binfo p { margin: 3px 4px; }
     #div_legend { position: fixed; left: 10px; bottom: 10px; background: var(--panel-bg); color: var(--panel-fg);
                   border: 1px solid var(--panel-border); opacity: 0.9; padding: 4px 8px; font-size: 13px; }
     #div_legend span { display: inline-block; margin-right: 10px; }
@@ -56,23 +55,62 @@
   <div id="labels"></div>
 
   <div id="div_binfo">
-    <p id="p_latex"></p>
-    <p id="p_deg"></p>
-    <p id="p_mod"></p>
+    <div id="div_binfo_head" class="panel_head">
+      <span id="p_latex" class="panel_title">Name:</span>
+      <button id="button_binfo_close" title="Close">&times;</button>
+    </div>
+    <div id="div_binfo_body" class="panel_body">
+      <p id="p_deg"></p>
+      <p id="p_mod"></p>
+    </div>
   </div>
 
   <div id="div_menubar">
     <button id="button_reset" title="Reset the view (r)">Reset</button>
     <button id="button_adams" title="Look from the front: stem and Adams filtration (a)">Adams</button>
     <button id="button_an" title="Look from above: stem and Adams&ndash;Novikov filtration (n)">Adams&ndash;Novikov</button>
-    <button id="button_a0" class="on" title="a_0-multiplication lines (1)">a<sub>0</sub></button>
-    <button id="button_lam" class="on" title="lambda-multiplication lines (2)">&lambda;</button>
-    <button id="button_arrows" class="on" title="lambda-towers and truncated a_0-towers (3)">arrows</button>
+    <select id="select_lines3d" title="Differentials: those of the current page only, also the later ones between classes still present, or none">
+      <option>All diff</option>
+      <option>Current</option>
+      <option>No diff</option>
+    </select>
+    <select id="select_page3d" title="The page E_r (charts with differentials); a d_r is drawn on page E_r"></select>
+    <button id="button_lines" title="Choose which lines are drawn">Lines</button>
     <button id="button_grid" class="on" title="Grid and axes (g)">grid</button>
+    <button id="button_graph" title="Plot surfaces s = F(n, f) over the chart">Graph</button>
     <label>stems <input id="stem_min" type="number" placeholder="min"> &ndash; <input id="stem_max" type="number" placeholder="max"></label>
     <button id="button_2d" title="The 2D chart of the same page">2D</button>
     <button id="button_theme" onclick="on_toggle_theme()" title="Dark mode (d)">🌙</button>
     <span id="status"></span>
+  </div>
+
+  <!-- which lines are drawn, as the 2D page's "Lines" panel (same look: main.css #div_factors) -->
+  <div id="div_factors">
+    <div id="div_factors_head">
+      <span id="div_factors_title">Lines</span>
+      <button id="lines_all" title="Draw every kind">all</button>
+      <button id="lines_none" title="Draw none">none</button>
+      <button id="lines_close" title="Close">&times;</button>
+    </div>
+    <div id="div_factors_list">
+      <div class="factor_row" data-key="a0"><label><input type="checkbox" data-key="a0"><span class="factor_name">a<sub>0</sub>-multiplication</span><span class="factor_deg">(1)</span></label></div>
+      <div class="factor_row" data-key="lam"><label><input type="checkbox" data-key="lam"><span class="factor_name">&lambda;-multiplication</span><span class="factor_deg">(2)</span></label></div>
+      <div class="factor_row" data-key="arrows"><label><input type="checkbox" data-key="arrows"><span class="factor_name">arrows: &lambda;-free towers, a<sub>0</sub>-towers beyond W<sub>max</sub></span><span class="factor_deg">(3)</span></label></div>
+      <div class="factor_row" data-key="prod"><label><input type="checkbox" data-key="prod"><span class="factor_name">products (sanss: ring generator &times; generator)</span><span class="factor_deg">(5)</span></label></div>
+    </div>
+  </div>
+
+  <!-- surfaces s = F(n, f): the 2D page's Graph panel, one more variable (same look: main.css #div_graph) -->
+  <div id="div_graph">
+    <div id="div_graph_head">
+      <span id="div_graph_title">Graph</span>
+      <button id="graph_add" title="Add a surface">+ add</button>
+      <button id="graph_roof" title="Add the two faces of the E2 roof of this spectrum (q = |v_(m+1)|)">roof</button>
+      <button id="graph_clear" title="Remove every surface">clear</button>
+      <button id="graph_close" title="Close">&times;</button>
+    </div>
+    <div id="div_graph_note" class="prod_muted">s = F(n, f): n the stem, f the Adams&ndash;Novikov filtration, s the height (s + w, the Adams filtration); p the prime. Enter to plot. Example: s = (n + 29f + 12)/48</div>
+    <div id="div_graph_list"></div>
   </div>
 
   <div id="div_legend">
@@ -80,10 +118,12 @@
     <span><i style="color: var(--line-lam)"></i>&lambda; (s &minus; 1)</span>
     <span><b style="color: var(--line-lam)"></b>&lambda;-tower (not drawn)</span>
     <span><b style="color: var(--line-a0)"></b>a<sub>0</sub>-tower beyond W<sub>max</sub></span>
+    <span id="legend_diffs">d<sub>r</sub> (synss): coloured by r, source &rarr; target generator; rise in s = Adams length; grey dashed stub: d<sub>r</sub> unknown, towards (n&minus;1, f+r)</span>
   </div>
   <div id="div_help">drag: orbit &middot; right-drag or arrow keys: pan &middot; wheel or shift+&uarr;/&darr;: in and out &middot; click a dot: name and module</div>
 
   <script src="plot_assets/theme.js"></script>
+  <script src="plot_assets/graph.js"></script>
   <script src="plot_assets/plot3d.js"></script>
   <!-- inline module (works over file://, a local module *file* would not): fetch three.js from the
        CDN and start the page -->
