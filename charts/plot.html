@@ -116,15 +116,21 @@
 
     </g>
   </svg>
+  <!-- The clicked class: its name in the head, as div_proof has the differential in its head (main.css). -->
   <div id="div_binfo">
-    <p id="p_latex">LaTeX:</p>
-    <p id="p_deg">Degree:</p>
-    <p id="p_order"></p>
-    <p id="p_nw"></p>
-    <p id="p_per"></p>
-    <p id="p_base">Basis:</p>
-    <p id="p_diff"></p>
-    <p id="p_known"></p>
+    <div id="div_binfo_head" class="panel_head">
+      <span id="p_latex" class="panel_title">Name:</span>
+      <button onclick="hide_binfo()" title="Close">&times;</button>
+    </div>
+    <div id="div_binfo_body" class="panel_body">
+      <p id="p_deg">Degree:</p>
+      <p id="p_order"></p>
+      <p id="p_nw"></p>
+      <p id="p_per"></p>
+      <p id="p_base">Basis:</p>
+      <p id="p_diff"></p>
+      <p id="p_known"></p>
+    </div>
   </div>
 
   <div id="div_menubar">
@@ -276,8 +282,7 @@
       <button onclick="on_toggle_products()" title="Close">&times;</button>
     </div>
     <div id="div_products_query">
-      <input id="products_input" type="text" spellcheck="false" autocomplete="off"
-        placeholder="x_{7,1}*x_{39,1}   x_{7,1}^2 = 0   <x_{7,1},x_{7,1},x_{39,1}>" onkeydown="on_products_key(event)">
+      <input id="products_input" type="text" spellcheck="false" autocomplete="off" onkeydown="on_products_key(event)">
       <button onclick="on_products_compute()" title="Compute (Enter)">=</button>
       <button id="products_pick" onclick="on_products_pick()" title="Then click a bullet to insert its [stem,s,k] token">pick</button>
       <button id="products_find" onclick="on_products_find()" title="Then click a bullet: which Massey products contain it on this page?">&#10216;&#10217;&#8715;</button>
@@ -301,11 +306,11 @@
 
   <!-- Why a differential holds, read out of the deduction log (log.db) at plot time. -->
   <div id="div_proof">
-    <div id="div_proof_head">
-      <span id="div_proof_title">Differential</span>
+    <div id="div_proof_head" class="panel_head">
+      <span id="div_proof_title" class="panel_title">Differential</span>
       <button onclick="hide_proof()" title="Close">&times;</button>
     </div>
-    <div id="div_proof_body"></div>
+    <div id="div_proof_body" class="panel_body"></div>
   </div>
 
   <div id="div_menu">
