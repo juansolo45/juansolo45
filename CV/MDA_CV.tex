@@ -1,0 +1,556 @@
+\documentclass[10pt, letterpaper]{article}
+\usepackage[style=publist,maxnames=10]{biblatex}
+\plauthorname[Juan]{Moreno}
+\addbibresource{MDA.bib}
+\nocite{*}
+% Packages:
+\usepackage[
+    ignoreheadfoot, % set margins without considering header and footer
+    top=2 cm, % seperation between body and page edge from the top
+    bottom=2 cm, % seperation between body and page edge from the bottom
+    left=2 cm, % seperation between body and page edge from the left
+    right=2 cm, % seperation between body and page edge from the right
+    footskip=1.0 cm, % seperation between body and footer
+    % showframe % for debugging 
+]{geometry} % for adjusting page geometry
+\usepackage{titlesec} % for customizing section titles
+\usepackage{tabularx} % for making tables with fixed width columns
+\usepackage{array} % tabularx requires this
+\usepackage[dvipsnames]{xcolor} % for coloring text
+\definecolor{primaryColor}{RGB}{0, 79, 144} % define primary color
+\usepackage{enumitem} % for customizing lists
+\usepackage{fontawesome5} % for using icons
+\usepackage{amsmath} % for math
+\usepackage[
+    pdftitle={Juan Moreno's CV},
+    pdfauthor={Juan Moreno},
+    pdfcreator={LaTeX with RenderCV},
+    colorlinks=true,
+    urlcolor=primaryColor
+]{hyperref} % for links, metadata and bookmarks
+\usepackage[pscoord]{eso-pic} % for floating text on the page
+\usepackage{calc} % for calculating lengths
+\usepackage{bookmark} % for bookmarks
+\usepackage{lastpage} % for getting the total number of pages
+\usepackage{changepage} % for one column entries (adjustwidth environment)
+\usepackage{paracol} % for two and three column entries
+\usepackage{ifthen} % for conditional statements
+\usepackage{needspace} % for avoiding page brake right after the section title
+\usepackage{iftex} % check if engine is pdflatex, xetex or luatex
+
+% Ensure that generate pdf is machine readable/ATS parsable:
+\ifPDFTeX
+    \input{glyphtounicode}
+    \pdfgentounicode=1
+    % \usepackage[T1]{fontenc} % this breaks sb2nov
+    \usepackage[utf8]{inputenc}
+    \usepackage{lmodern}
+\fi
+
+
+
+% Some settings:
+\AtBeginEnvironment{adjustwidth}{\partopsep0pt} % remove space before adjustwidth environment
+\pagestyle{empty} % no header or footer
+\setcounter{secnumdepth}{0} % no section numbering
+\setlength{\parindent}{0pt} % no indentation
+\setlength{\topskip}{0pt} % no top skip
+\setlength{\columnsep}{0cm} % set column seperation
+\makeatletter
+\let\ps@customFooterStyle\ps@plain % Copy the plain style to customFooterStyle
+\patchcmd{\ps@customFooterStyle}{\thepage}{
+    \color{gray}\textit{\small Juan Moreno Del Angel - Page \thepage{} of \pageref*{LastPage}}
+}{}{} % replace number by desired string
+\makeatother
+\pagestyle{customFooterStyle}
+
+\titleformat{\section}{\needspace{4\baselineskip}\bfseries\large}{}{0pt}{}[\vspace{1pt}\titlerule]
+
+\titlespacing{\section}{
+    % left space:
+    -1pt
+}{
+    % top space:
+    0.3 cm
+}{
+    % bottom space:
+    0.2 cm
+} % section title spacing
+
+\renewcommand\labelitemi{$\circ$} % custom bullet points
+\newenvironment{highlights}{
+    \begin{itemize}[
+        topsep=0.10 cm,
+        parsep=0.10 cm,
+        partopsep=0pt,
+        itemsep=0pt,
+        leftmargin=0.4 cm + 10pt
+    ]
+}{
+    \end{itemize}
+} % new environment for highlights
+
+\newenvironment{highlightsforbulletentries}{
+    \begin{itemize}[
+        topsep=0.10 cm,
+        parsep=0.10 cm,
+        partopsep=0pt,
+        itemsep=0pt,
+        leftmargin=10pt
+    ]
+}{
+    \end{itemize}
+} % new environment for highlights for bullet entries
+
+
+\newenvironment{onecolentry}{
+    \begin{adjustwidth}{
+        0.2 cm + 0.00001 cm
+    }{
+        0.2 cm + 0.00001 cm
+    }
+}{
+    \end{adjustwidth}
+} % new environment for one column entries
+
+\newenvironment{twocolentry}[2][]{
+    \onecolentry
+    \def\secondColumn{#2}
+    \setcolumnwidth{\fill, 4.5 cm}
+    \begin{paracol}{2}
+}{
+    \switchcolumn \raggedleft \secondColumn
+    \end{paracol}
+    \endonecolentry
+} % new environment for two column entries
+
+\newenvironment{header}{
+    \setlength{\topsep}{0pt}\par\kern\topsep\centering\linespread{1.5}
+}{
+    \par\kern\topsep
+} % new environment for the header
+
+\newcommand{\placelastupdatedtext}{% \placetextbox{<horizontal pos>}{<vertical pos>}{<stuff>}
+  \AddToShipoutPictureFG*{% Add <stuff> to current page foreground
+    \put(
+        \LenToUnit{\paperwidth-2 cm-0.2 cm+0.05cm},
+        \LenToUnit{\paperheight-1.0 cm}
+    ){\vtop{{\null}\makebox[0pt][c]{
+        \small\color{gray}\textit{Last updated in Apr 2026}\hspace{\widthof{Last updated in October 2024}}
+    }}}%
+  }%
+}%
+
+% save the original href command in a new command:
+\let\hrefWithoutArrow\href
+
+% new command for external links:
+\renewcommand{\href}[2]{\hrefWithoutArrow{#1}{\ifthenelse{\equal{#2}{}}{ }{#2 }\raisebox{.15ex}{\footnotesize \faExternalLink*}}}
+
+
+\begin{document}
+    \newcommand{\AND}{\unskip
+        \cleaders\copy\ANDbox\hskip\wd\ANDbox
+        \ignorespaces
+    }
+    \newsavebox\ANDbox
+    \sbox\ANDbox{}
+
+    \placelastupdatedtext
+    \begin{header}
+        \textbf{\fontsize{16 pt}{16 pt}\selectfont Juan C. Moreno Del Angel}
+
+        \vspace{0.2 cm}
+        \mbox{\large Postdoctoral Research Associate}\\
+        \mbox{\large University of Notre Dame}
+        \vspace{0.2cm}
+
+        \normalsize
+        \mbox{{\color{black}\footnotesize\faMapMarker*}\hspace*{0.13cm}Notre Dame, IN, US.}%
+        \kern 0.25 cm%
+        \AND%
+        \kern 0.25 cm%
+        \mbox{\hrefWithoutArrow{mailto:youremail@yourdomain.com}{\color{black}{\footnotesize\faEnvelope[regular]}\hspace*{0.13cm}jmoreno9@nd.edu}}%
+        \kern 0.25 cm%
+        \AND%
+        %\kern 0.25 cm%
+        %\mbox{\hrefWithoutArrow{tel:+90-541-999-99-99}{\color{black}{\footnotesize\faPhone*}\hspace*{0.13cm}0541 999 99 99}}%
+        %\kern 0.25 cm%
+        %\AND%
+        \kern 0.25 cm%
+        \mbox{\hrefWithoutArrow{https://sites.google.com/view/jcmda?usp=sharing}{\color{black}{\footnotesize\faLink}\hspace*{0.13cm}website}}%
+        %\kern 0.25 cm%
+        %\AND%
+        %\kern 0.25 cm%
+        %\mbox{\hrefWithoutArrow{https://linkedin.com/in/yourusername}{\color{black}{\footnotesize\faLinkedinIn}\hspace*{0.13cm}yourusername}}%
+        %\kern 0.25 cm%
+        %\AND%
+        %\kern 0.25 cm%
+        %\mbox{\hrefWithoutArrow{https://github.com/yourusername}{\color{black}{\footnotesize\faGithub}\hspace*{0.13cm}yourusername}}%
+    \end{header}
+
+    \vspace{0.3 cm - 0.3 cm}
+
+    
+
+
+\section{Education}
+\begin{twocolentry}{\textit{May 2025}}
+\textbf{University of Colorado Boulder}
+    
+\textit{Ph.D. in Mathematics}
+
+\textit{Advised by Agn\`es Beaudry}
+\end{twocolentry}
+\vspace{1em}
+\begin{twocolentry}{\textit{Dec. 2018}}
+\textbf{University of Texas Austin}
+        
+\textit{B.Sc. in Physics}
+\end{twocolentry}
+\vspace{1em}
+\begin{twocolentry}{\textit{May 2018}}
+\textbf{University of Texas Austin}
+        
+\textit{B.Sc. in Mathematics}
+\end{twocolentry}
+
+\section{Research Interests}
+
+\begin{onecolentry}
+My research interests lie generally in algebraic topology and stable homotopy theory. 
+My work currently focuses on the intersection of stable equivariant and chromatic homotopy theory. 
+I am also interested in interactions between algebraic topology and physics.
+
+\end{onecolentry}
+        
+
+\section{Publications}    
+
+\printbibliography[heading=none,keyword=published]
+
+\section{Preprints}
+
+\printbibliography[heading=none,keyword=preprint]
+
+
+
+\section{Invited Talks \hspace{12.5cm}{\footnotesize * = upcoming}}
+\begin{enumerate}
+
+\item \begin{twocolentry}{Dec. 8 2026}
+        UIUC Topology Seminar \\ Urbana Champagne, IL, US. 
+        \end{twocolentry}
+
+\item \begin{twocolentry}{May 9, 2026}
+        Midwest Topology Seminar \\East Lansing, MI, US. 
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Apr. 9, 2026}
+        University of Kentucky Topology seminar \\Lexington, KY, US.
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Jan. 11, 2025}JMM: AMS special session on \emph{homotopy theory} \\Seattle, WA, US. \end{twocolentry}  
+
+\item   \begin{twocolentry}{Nov. 14, 2024}
+        University of Virginia Topopology seminar \\Charlottesville, VA, US.
+        \end{twocolentry}
+    
+\item   \begin{twocolentry}{Nov. 5, 2024}
+        Michigan State University Topology seminar \\East Lansing, MI, US. 
+        \end{twocolentry}
+    
+\item   \begin{twocolentry}{Oct. 9, 2024}
+        UI Bloomington Topology seminar \\Bloomington, IN. US.
+        \end{twocolentry}
+    
+\item   \begin{twocolentry}{June 6, 2024}
+        Algebraic Structures in Topollogy II \\San Juan, PR, US.
+        \end{twocolentry}
+    
+\item   \begin{twocolentry}{Apr. 30, 2024}
+        UI Urbana Champaign Topology seminar \\Champaign Urbana, IL, US. 
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Jan. 10, 2024}
+        UCLA Algebraic Topology seminar \\Los Angeles, CA, US.
+\end{twocolentry}
+
+\item   \begin{twocolentry}{Jan. 6, 2024}
+        JMM: AIM special session on \emph{equivariant techniques in stable homotopy theory} \\San Francisco, CA, US.
+        \end{twocolentry}
+    
+\item   \begin{twocolentry}{Jan. 4, 2024}
+        JMM: AMS special session on \emph{homotopy theory} \\San Francisco, CA, US.
+        \end{twocolentry}
+    
+\end{enumerate}
+
+
+\section{Selected Talks}
+\begin{enumerate}
+
+\item   \begin{twocolentry}{Mar. 2024}
+        ``The $C_2$-equivariant cohomology of $C_2$-equivariant Eilenberg-MacLane spaces'' \\eCHT Hopf Rings Seminar. Online.
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Aug. 2023}
+        ``Duality for higher real $K$-theory spectra'' \\Groot Summer seminar. Online.
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Oct. 2022}
+        ``Chromatic homotopy theory and duality'' \\CU Boulder Topology seminar. Boulder, CO, US.
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Aug. 2022}
+        ``Postnikov invariants of topological phases of matter'' \\CU Boulder Grad Student seminar. Boulder, CO, US.
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Apr. 2022}
+        ``Extended Positivity and Stable Homotopy Theory'' \\Seminar on Reflection Positivity and Invertible Phases. Online.
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Mar. 2022}
+        ``TQFTs from fusion cateogries'' \\CU Boudler Topology Seminar. Boulder, CO, US. 
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Feb. 2022}
+        ``Clifford Modules'' \\ eCHT Kan Seminar. Online.
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Mar. 2021}
+        ``Bordism \& stable homotopy theory'' \\ CU Boulder Grad Student seminar. Boulder, CO, US.
+        \end{twocolentry}
+    
+\item   \begin{twocolentry}{Oct. 2020}
+        ``Atiyah duality'' \\eCHT Kan Seminar. Online.
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Oct. 2019}
+        ``Complex-oriented cohomology theories'' \\CU Boulder Topology Seminar. Boulder, CO, US. 
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{May 2018}
+        ``de Rham Cohomology'' \\UT Mathematics Undergraduate Student Talks. Austin, TX, US.
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Dec. 2017}
+        ``Klein geometry'' \\UT Mathematics Undergraduate Student Talks. Austin, TX, US.
+        \end{twocolentry}
+\end{enumerate}
+
+\section{Seminars Organized} 
+\begin{enumerate}
+\item   \begin{twocolentry}{Fall 2022\\ Fall 2021}
+        CU Boulder graduate student seminar on \emph{Category Theory}  \\Boulder, CO, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Spring 2022}
+        CU Boulder seminar on \emph{Modular Tensor Categories}  \\Boulder, CO, US.
+        \end{twocolentry}
+\end{enumerate}
+
+\section{REU/Gs }
+\begin{enumerate}
+\item   \begin{twocolentry}{Summer 2022}
+        CU Boulder REU/G on \emph{Topology and lattice models} \textbf{(Mentor)} \\Boulder, CO, US. 
+        \end{twocolentry}
+\item   \begin{twocolentry}{Summer 2020}
+        CU Boulder REU/G on \emph{Equivariant cohomomology of topological spaces} \\Online. 
+        \end{twocolentry}
+\end{enumerate}
+
+\section{Awards \& Fellowships}
+\begin{enumerate}
+\item   \begin{twocolentry}{Summer 2024}
+        Richard Laver Graduate Fellowship
+    \end{twocolentry}
+
+\item   \begin{twocolentry}{Spring 2024}
+        Graduate School Travel Grant
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Summer 2023}
+        Leonhardy Summer Fellowship
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Summer 2022}
+        CU Boulder Graduate School Fellowship
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Summer 2021}
+        Haller Summer Fellowship
+        \end{twocolentry}
+
+\end{enumerate}
+
+\section{Teaching Experience \hspace{11cm}{\footnotesize * = upcoming}}
+\textbf{University of Notre Dame}
+\begin{enumerate}
+\item   \begin{twocolentry}{Spring 2026}
+        MATH 20580 Intro to Linear Algebra \& Differential Equations
+        \end{twocolentry}
+\item \begin{twocolentry}{Fall 2025}
+        MATH 10350 Calc A
+        \end{twocolentry}
+\end{enumerate}
+
+\textbf{University of Colorado Boulder: Instructor}
+\begin{enumerate}
+\item   \begin{twocolentry}{Spring 2025}
+        MATH 2300 Calc. 2
+        \end{twocolentry}
+\item   \begin{twocolentry}{Fall 2022}
+        MATH 2400 Calc. 3
+        \end{twocolentry}
+
+\item   \begin{twocolentry}{Fall 2021}
+        MATH 2300 Calc. 2
+        \end{twocolentry}
+\end{enumerate}
+\textbf{University of Colorado Boulder: Teaching Assistant}
+\begin{enumerate}
+\item   \begin{twocolentry}{Spring 2024}
+        MATH 2300 Calc. 2
+        \end{twocolentry}
+\item   \begin{twocolentry}{Spring 2023}
+        MATH 2300 Calc. 2 \\ MATH 2400 Calc. 3
+        \end{twocolentry}
+\item   \begin{twocolentry}{Spring 2021}
+        MATH 2400 Calc. 3
+        \end{twocolentry}
+\item   \begin{twocolentry}{Spring 2020}
+        MATH 2300 Calc. 2
+        \end{twocolentry}
+\end{enumerate}
+
+\textbf{University of Texas at Austin: Learning Assistant}
+\begin{enumerate}
+\item   \begin{twocolentry}{Spring 2018}
+        M408S Integral Calculus for Science
+        \end{twocolentry} 
+\item   \begin{twocolentry}{Fall 2017}
+        M408L Integral Calculus
+        \end{twocolentry}
+\end{enumerate}
+
+    
+\section{Service}
+\begin{enumerate}
+\item   \begin{twocolentry}{Aug. 2024 - present}
+        \textbf{CU Boulder diversity committee}\\
+        Organized department trainings.
+        \end{twocolentry}
+\item   \begin{twocolentry}{July - Aug. 2023}
+        \textbf{CU Boulder prelim mentor}\\
+        Mentored math grad students preparing for preliminary exams.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Aug. 2021-May 2022}
+        \textbf{CU Boulder first-year graduate student mentor}\\
+        Mentored first-year math graduate students.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Aug. 2020-May 2021}
+        \textbf{CU Boulder AMS member at large}\\
+        Coordinated activities related to preliminary exams.
+        \end{twocolentry}
+\end{enumerate}
+
+
+\section{Conferences \& Workshops \hspace{10cm}{\footnotesize * = upcoming}}
+\begin{enumerate}
+\item   \begin{twocolentry}{Feb. 21-26, 2027*}
+        BIRS Workshop on ``Equivariant homotopy and algebraic $K$-theory'' \\Banff, Alberta, CA.
+        \end{twocolentry}
+\item   \begin{twocolentry}{May 9-10, 2026*}
+        Midwest Topology Seminar \\East Lansing, MI, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Oct. 27-31, 2025}
+        AIM Workshop on \emph{Computations in stable homotopy theory} \\Pasadena, CA, US.
+\end{twocolentry}
+\item   \begin{twocolentry}{July 14-17, 2025}
+        Scissors Congruence and K-theory Conference \\Philadelphia, PA, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{June. 2025}
+        INI Programme: \emph{Equivariant homotopy theory in context} \\
+        Cambridge, UK.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Jan. 10-11 2025}
+        AMS Joint Mathematics Meetings \\Seattle, WA, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Dec. 8 - 13, 2024}
+        SLMath Workshop on \emph{Hot Topics: Life after the Telescope conjecture} \\Berkley, CA, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Dec. 2 - 6, 2024}
+        AIM Workshop on \emph{Chromatic homotopy and $p$-adic geometry} \\Pasadena, CA, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Aug. 11 - 17, 2024}
+        Talbot Workshop on \emph{Topological Cyclic Homology of Ring Spectra} \\Nacogdoches, TX, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{July 29 - Aug. 2,2024}
+        Algebraic $K$-theory Collaborative Workshop \\Nashville, TN, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{June 4 - 14, 2024}
+        Algebraic Structures in Topology II \\San Juan, PR, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{June 24 - 28, 2024}
+        eCHT research workshop on Hopf rings \\Online.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Apr. 27, 2024}
+        Midwest Topology Seminar \\Bloomington, IN, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Jan. 3 - 6, 2024}
+        AMS Joint Mathematics Meetings \\San Fransisco, CA, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Oct. 28 - 29, 2023}
+        South Centeral Topology Conference III \\Las Cruces, NM, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Mar. 20 - 24, 2023}
+        Homotopy theory in honor of Paul Goerss \\Evanston, IL, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Oct. 24 - 28, 2022}
+        AIM Workshop on \emph{Equivariant techniques in stable homotopy theory} \\San Jose, CA, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{July 11 - 15, 2022}
+        Homotopical methods in fixed point theory \\Boulder, CO, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{May 30-June 3, 2022}
+        Algebraic Structures in Topology \\San Juan, PR, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{May 6 - 8, 2022}
+            Cornell Topology Festival \\Ithaca, NY, US.
+        \end{twocolentry}
+\item   \begin{twocolentry}{June 1 - 6, 2021}
+        Viva Talbot \\Online.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Jan. 15 - 18, 2020}
+        AMS Joint Mathematics Meetings \\Denver, CO, US.
+        \end{twocolentry}
+\end{enumerate}
+
+
+\section{Selected Seminars}
+\begin{enumerate}
+\item \begin{twocolentry}{Fall 2019 - present}
+        CU Boulder Topology seminar
+        \end{twocolentry}
+\item \begin{twocolentry}{Fall 2019 - present}
+        CU Boulder Math physics seminar
+        \end{twocolentry}
+\item   \begin{twocolentry}{Spring 2024}
+        eCHT reading seminar on \emph{Hopf algebras, rings, and algebroids} \\Online.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Spring 2023}
+        eCHT reading seminar on \emph{the Adams spectral sequence for tmf} \\Online.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Spring 2022 \\ Fall 2020}
+        eCHT Kan Seminar \\Online.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Spring 2022}
+        Seminar on \emph{Reflection positivity and invertible phases} \\Online.
+        \end{twocolentry}
+\item   \begin{twocolentry}{Spring 2021}
+        Seminar on \emph{stable homotopy theory} \\Online.
+        \end{twocolentry}
+\end{enumerate}
+
+
+\end{document}
